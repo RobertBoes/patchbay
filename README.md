@@ -122,6 +122,31 @@ $panel->plugin(
 );
 ```
 
+Reverb's per-application message rate limit stays off the form unless you allow it,
+since it decides how much a client may send. Pass `true`, or a callback that receives
+the application being edited (null when creating) and answers whether this user may
+change its limit:
+
+```php
+$panel->plugin(
+    PatchbayPlugin::make()->rateLimits(fn (?Model $app) => auth()->user()->isAdmin()),
+);
+```
+
+The form then offers three choices:
+
+- **Server default** stores nothing, so the application follows
+  `patchbay.defaults.rate_limiting` (the `REVERB_APP_RATE_LIMIT*` variables) and the
+  choice names what that is, such as "Server default: 60 messages per 60 seconds".
+- **Off for this application** stores `{"enabled": false}`, which turns the limit off
+  even when the server default has it on.
+- **Custom** stores the number of messages, per how many seconds, and whether a client
+  that goes over is disconnected.
+
+Without permission the fields are not shown and a save leaves the stored limit as it
+was; that is checked when saving, not only by hiding the fields. The current limit is
+shown on the application's page to everyone who can view it.
+
 Widgets are not added to your dashboard unless you ask, since a dashboard is your page
 and not a package's:
 
@@ -294,12 +319,13 @@ Rotating `APP_KEY` re-encrypts nothing on its own. If you rotate it, re-encrypt 
 
 - PHP 8.2+
 - Laravel 12 or 13
-- Reverb 1.9+
+- Reverb 1.13+
 
 Reverb's `Application` constructor gained parameters in 1.6, 1.8 and 1.9, each inserted
-before `$options`. Patchbay passes every argument by name and requires 1.9 so that the
-full set of per-application settings is available on a single code path. If you need
-support for an earlier Reverb, open an issue.
+before `$options`, and Patchbay passes every argument by name. It requires 1.13 because
+earlier releases check a client event's channel membership against whichever
+application the server last handled, so with more than one application whispers are
+refused with "The client is not a member of the specified channel." (4009).
 
 ## Testing
 

@@ -2,6 +2,7 @@
 
 namespace RobertBoes\Patchbay\Tests\Feature\Filament;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -9,6 +10,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use RobertBoes\Patchbay\Filament\PatchbayPlugin;
+use RobertBoes\Patchbay\Filament\Resources\AppResource;
 use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\CreateApp;
 use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\EditApp;
 use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\ListApps;
@@ -283,5 +285,161 @@ class AppResourceTest extends FilamentTestCase
 
         Livewire::test(ViewApp::class, ['record' => $app->id])
             ->assertSee('Server unreachable');
+    }
+
+    public function test_rate_limits_are_left_off_the_form_unless_the_plugin_allows_them(): void
+    {
+        $app = App::factory()->create(['rate_limiting' => ['enabled' => true, 'max_attempts' => 5, 'decay_seconds' => 10]]);
+
+        Livewire::test(EditApp::class, ['record' => $app->id])
+            ->assertDontSee('Off for this application')
+            // Not trusted to the hidden field alone: whatever the request
+            // carries, a save without permission keeps the stored limit.
+            ->set('data.rate_limit', 'off')
+            ->set('data.rate_limiting', ['enabled' => false])
+            ->fillForm(['name' => 'renamed'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $app->refresh();
+
+        $this->assertSame('renamed', $app->name);
+        $this->assertSame(['enabled' => true, 'max_attempts' => 5, 'decay_seconds' => 10], $app->rate_limiting);
+    }
+
+    public function test_a_save_without_permission_drops_any_rate_limit_it_carries(): void
+    {
+        // The save path on its own, apart from the form hiding the fields.
+        $data = AppResource::applyRateLimit([
+            'name' => 'renamed',
+            'rate_limit' => 'off',
+            'rate_limiting' => ['enabled' => false],
+        ], App::factory()->create());
+
+        $this->assertSame(['name' => 'renamed'], $data);
+
+        PatchbayPlugin::current()->rateLimits();
+
+        $this->assertSame(
+            ['name' => 'renamed', 'rate_limiting' => ['enabled' => false]],
+            AppResource::applyRateLimit(['name' => 'renamed', 'rate_limit' => 'off'], null),
+        );
+    }
+
+    public function test_the_server_default_is_named_on_the_form(): void
+    {
+        PatchbayPlugin::current()->rateLimits();
+
+        config()->set('patchbay.defaults.rate_limiting', ['enabled' => true, 'max_attempts' => 60, 'decay_seconds' => 60]);
+        Livewire::test(CreateApp::class)->assertSee('Server default: 60 messages per 60 seconds');
+
+        config()->set('patchbay.defaults.rate_limiting', ['enabled' => false]);
+        Livewire::test(CreateApp::class)->assertSee('Server default: off');
+    }
+
+    public function test_a_new_application_takes_the_server_default(): void
+    {
+        PatchbayPlugin::current()->rateLimits();
+
+        Livewire::test(CreateApp::class)
+            ->assertFormSet(['rate_limit' => 'default'])
+            ->fillForm(['name' => 'defaulted'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull(App::where('name', 'defaulted')->firstOrFail()->rate_limiting);
+    }
+
+    public function test_a_custom_rate_limit_is_stored_as_numbers(): void
+    {
+        PatchbayPlugin::current()->rateLimits();
+
+        $app = App::factory()->create();
+
+        Livewire::test(EditApp::class, ['record' => $app->id])
+            ->fillForm([
+                'rate_limit' => 'custom',
+                'rate_limiting.max_attempts' => '20',
+                'rate_limiting.decay_seconds' => '30',
+                'rate_limiting.terminate_on_limit' => true,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(
+            ['enabled' => true, 'max_attempts' => 20, 'decay_seconds' => 30, 'terminate_on_limit' => true],
+            $app->fresh()->rate_limiting,
+        );
+
+        Livewire::test(EditApp::class, ['record' => $app->id])
+            ->assertFormSet(['rate_limit' => 'custom', 'rate_limiting.max_attempts' => 20]);
+    }
+
+    public function test_a_rate_limit_must_be_whole_numbers_of_at_least_one(): void
+    {
+        PatchbayPlugin::current()->rateLimits();
+
+        $app = App::factory()->create();
+
+        Livewire::test(EditApp::class, ['record' => $app->id])
+            ->fillForm(['rate_limit' => 'custom', 'rate_limiting.max_attempts' => '0', 'rate_limiting.decay_seconds' => '1.5'])
+            ->call('save')
+            ->assertHasFormErrors(['rate_limiting.max_attempts' => 'min', 'rate_limiting.decay_seconds' => 'integer']);
+
+        Livewire::test(EditApp::class, ['record' => $app->id])
+            ->fillForm(['rate_limit' => 'custom'])
+            ->call('save')
+            ->assertHasFormErrors(['rate_limiting.max_attempts' => 'required', 'rate_limiting.decay_seconds' => 'required']);
+
+        $this->assertNull($app->fresh()->rate_limiting);
+    }
+
+    public function test_turning_the_limit_off_and_back_to_the_default(): void
+    {
+        PatchbayPlugin::current()->rateLimits();
+
+        $app = App::factory()->create(['rate_limiting' => ['enabled' => true, 'max_attempts' => 5, 'decay_seconds' => 10]]);
+
+        Livewire::test(EditApp::class, ['record' => $app->id])
+            ->fillForm(['rate_limit' => 'off'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(['enabled' => false], $app->fresh()->rate_limiting);
+
+        Livewire::test(EditApp::class, ['record' => $app->id])
+            ->assertFormSet(['rate_limit' => 'off'])
+            ->fillForm(['rate_limit' => 'default'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull($app->fresh()->rate_limiting);
+    }
+
+    public function test_the_rate_limit_permission_is_decided_per_application(): void
+    {
+        PatchbayPlugin::current()->rateLimits(fn(?Model $application) => $application?->name === 'managed');
+
+        $managed = App::factory()->create(['name' => 'managed']);
+        $other = App::factory()->create(['name' => 'other']);
+
+        Livewire::test(EditApp::class, ['record' => $managed->id])->assertSee('Off for this application');
+        Livewire::test(EditApp::class, ['record' => $other->id])->assertDontSee('Off for this application');
+        Livewire::test(CreateApp::class)->assertDontSee('Off for this application');
+    }
+
+    public function test_the_view_page_shows_the_rate_limit_to_everyone(): void
+    {
+        config()->set('patchbay.defaults.rate_limiting', ['enabled' => false]);
+
+        $default = App::factory()->create();
+        $off = App::factory()->create(['rate_limiting' => ['enabled' => false]]);
+        $custom = App::factory()->create(['rate_limiting' => [
+            'enabled' => true, 'max_attempts' => 1, 'decay_seconds' => 30, 'terminate_on_limit' => true,
+        ]]);
+
+        Livewire::test(ViewApp::class, ['record' => $default->id])->assertSee('Server default: off');
+        Livewire::test(ViewApp::class, ['record' => $off->id])->assertSee('Rate limit')->assertDontSee('Server default');
+        Livewire::test(ViewApp::class, ['record' => $custom->id])->assertSee('1 message per 30 seconds, then disconnected');
     }
 }

@@ -118,6 +118,17 @@ class ApplicationFactoryTest extends TestCase
         $this->assertSame(10, $application->rateLimiting()['max_attempts']);
     }
 
+    public function test_an_application_turned_off_overrides_a_server_default_that_is_on(): void
+    {
+        config()->set('patchbay.defaults.rate_limiting', ['enabled' => true, 'max_attempts' => 60, 'decay_seconds' => 60]);
+
+        $this->assertNotNull($this->factory()->make($this->attributes())->rateLimiting());
+        $this->assertNotNull($this->factory()->make($this->attributes(['rate_limiting' => null]))->rateLimiting());
+
+        // What the form stores for "off": filled, so it is not the default.
+        $this->assertNull($this->factory()->make($this->attributes(['rate_limiting' => ['enabled' => false]]))->rateLimiting());
+    }
+
     public function test_rate_limits_reach_reverb_as_numbers_and_booleans(): void
     {
         // What env() hands over for PATCHBAY_RATE_LIMIT_DECAY_SECONDS=60, and

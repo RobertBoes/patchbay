@@ -18,4 +18,9 @@ class EditApp extends EditRecord
             DeleteAction::make(),
         ];
     }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        return AppResource::applyRateLimit($data, $this->getRecord());
+    }
 }
