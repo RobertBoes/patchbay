@@ -319,12 +319,13 @@ Rotating `APP_KEY` re-encrypts nothing on its own. If you rotate it, re-encrypt 
 
 - PHP 8.2+
 - Laravel 12 or 13
-- Reverb 1.9+
+- Reverb 1.13+
 
 Reverb's `Application` constructor gained parameters in 1.6, 1.8 and 1.9, each inserted
-before `$options`. Patchbay passes every argument by name and requires 1.9 so that the
-full set of per-application settings is available on a single code path. If you need
-support for an earlier Reverb, open an issue.
+before `$options`, and Patchbay passes every argument by name. It requires 1.13 because
+earlier releases check a client event's channel membership against whichever
+application the server last handled, so with more than one application whispers are
+refused with "The client is not a member of the specified channel." (4009).
 
 ## Testing
 
