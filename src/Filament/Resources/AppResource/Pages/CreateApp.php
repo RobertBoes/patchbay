@@ -50,4 +50,9 @@ class CreateApp extends CreateRecord
 
         return static::getResource()::getUrl('view', ['record' => $this->record]);
     }
+
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        return AppResource::applyRateLimit($data, null);
+    }
 }

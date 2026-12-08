@@ -98,10 +98,12 @@ class ApplicationFactory
      * strings, and Reverb gives decay_seconds to Carbon as it is, which throws
      * on "60" and fails every message the connection sends.
      *
+     * Public so the panel describes a limit exactly as Reverb will receive it.
+     *
      * @param  array<string, mixed>  $attributes
      * @return array{enabled: bool, max_attempts: int, decay_seconds: int, terminate_on_limit: bool}|null
      */
-    protected function rateLimiting(array $attributes): ?array
+    public function rateLimiting(array $attributes): ?array
     {
         $limits = $this->setting($attributes, 'rate_limiting');
 

@@ -19,6 +19,9 @@ class PatchbayPlugin implements Plugin
     /** @var (Closure(?Model): ?int)|null */
     protected ?Closure $connectionLimit = null;
 
+    /** @var bool|(Closure(?Model): bool) */
+    protected bool|Closure $rateLimits = false;
+
     public static function make(): static
     {
         return app(static::class);
@@ -54,6 +57,26 @@ class PatchbayPlugin implements Plugin
     public function getConnectionLimit(?Model $application = null): ?int
     {
         return $this->connectionLimit ? ($this->connectionLimit)($application) : null;
+    }
+
+    /**
+     * Whether an application's message rate limit may be seen and changed on
+     * its form. The callback receives the application being edited, or null
+     * when creating one. Off unless set, and a save without it leaves the
+     * stored limit as it was.
+     *
+     * @param  bool|(Closure(?Model): bool)  $condition
+     */
+    public function rateLimits(bool|Closure $condition = true): static
+    {
+        $this->rateLimits = $condition;
+
+        return $this;
+    }
+
+    public function managesRateLimits(?Model $application = null): bool
+    {
+        return (bool) ($this->rateLimits instanceof Closure ? ($this->rateLimits)($application) : $this->rateLimits);
     }
 
     public function withoutResource(bool $condition = true): static
