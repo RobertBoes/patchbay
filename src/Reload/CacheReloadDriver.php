@@ -41,7 +41,8 @@ class CacheReloadDriver implements ReloadDriver
         $this->prefix = $config['prefix'] ?? 'patchbay';
         $this->interval = (int) ($config['interval'] ?? 5);
         $this->backlog = (int) ($config['backlog'] ?? 100);
-        $this->reconcileEvery = $config['reconcile_every'] ?? 300;
+        // Null turns it off, so only a missing key takes the default.
+        $this->reconcileEvery = (int) (array_key_exists('reconcile_every', $config) ? $config['reconcile_every'] : 300) ?: null;
     }
 
     /**
@@ -97,12 +98,14 @@ class CacheReloadDriver implements ReloadDriver
         }
 
         $seen = $this->seen;
-        $this->seen = $version;
 
         $changes = array_values(array_filter(
             $this->log(),
             fn(array $entry) => ((int) ($entry['version'] ?? 0)) > $seen,
         ));
+
+        // Only once the log is in hand: a read that fails is tried again.
+        $this->seen = $version;
 
         // One entry per version, or entries fell off the backlog and replaying
         // what is left would leave the registry holding dead applications.
