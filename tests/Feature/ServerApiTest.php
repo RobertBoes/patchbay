@@ -203,6 +203,15 @@ class ServerApiTest extends TestCase
         );
     }
 
+    public function test_a_channel_name_is_encoded_in_the_path(): void
+    {
+        Http::fake(['*' => Http::response(['users' => []])]);
+
+        $this->api()->channelUsers($this->application(), 'presence-a#b');
+
+        Http::assertSent(fn(Request $request) => str_contains($request->url(), '/channels/presence-a%23b/users?'));
+    }
+
     public function test_a_channel_that_keeps_no_identities_reports_nothing(): void
     {
         // The server answers 400 for a channel that is not presence.
