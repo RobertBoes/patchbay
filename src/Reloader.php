@@ -176,10 +176,18 @@ class Reloader
 
     public function reloadAll(): void
     {
+        $before = $this->registry->all();
+
         $this->registry->replace($this->source->load());
         $this->registerInternalApp();
 
         Log::info('Patchbay Applications Loaded', (string) $this->applicationCount());
+
+        // A full reload stands in for changes that were missed, and one of
+        // those may have been a revocation.
+        $before
+            ->reject(fn(Application $application) => $this->registry->findById($application->id()) !== null)
+            ->each(fn(Application $application) => $this->disconnect($application));
     }
 
     /**
@@ -236,12 +244,19 @@ class Reloader
 
         Log::info('Patchbay Application Removed', $id);
 
-        if (! $application || ! $this->terminateOnRevoke) {
+        if ($application) {
+            $this->disconnect($application);
+        }
+    }
+
+    protected function disconnect(Application $application): void
+    {
+        if (! $this->terminateOnRevoke) {
             return;
         }
 
         if ($terminated = $this->terminator->terminate($application)) {
-            Log::info('Patchbay Connections Terminated', "{$id} ({$terminated})");
+            Log::info('Patchbay Connections Terminated', "{$application->id()} ({$terminated})");
         }
     }
 }
