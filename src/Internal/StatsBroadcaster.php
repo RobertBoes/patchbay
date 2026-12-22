@@ -13,9 +13,9 @@ use RobertBoes\Patchbay\Registry;
  * the server rather than a timer.
  *
  * This reads the same things the panel would otherwise ask for over HTTP, and
- * sends them to the one channel the internal application carries. Nothing is
- * stored: it is a reading, not a sample, and the metrics table remains what
- * charts and history are drawn from.
+ * says on the one channel the internal application carries that they changed.
+ * Only that: every signed-in user shares the channel, whichever applications
+ * they may see, and the panel re-reads through its own sources anyway.
  */
 class StatsBroadcaster
 {
@@ -56,12 +56,9 @@ class StatsBroadcaster
             return false;
         }
 
-        $reading = $this->reading($channels);
-
-        // Timestamps change on every tick, so what is compared is the reading
-        // itself: an idle server pushes nothing, and a panel left open costs
-        // no refreshes until something actually moves.
-        $fingerprint = md5((string) json_encode($reading['apps']));
+        // An idle server pushes nothing, and a panel left open costs no
+        // refreshes until something actually moves.
+        $fingerprint = md5((string) json_encode($this->reading($channels)));
 
         if ($fingerprint === $this->last) {
             return false;
@@ -72,26 +69,24 @@ class StatsBroadcaster
         $channel->broadcastToAll([
             'event' => self::EVENT,
             'channel' => InternalApp::CHANNEL,
-            'data' => (string) json_encode($reading),
+            'data' => (string) json_encode(['at' => time()]),
         ]);
 
         return true;
     }
 
     /**
-     * @return array{at: int, apps: array<int, array<string, mixed>>}
+     * @return array<int, array<string, mixed>>
      */
     protected function reading(ChannelManager $channels): array
     {
         $totals = $this->recorder->totals();
 
-        $apps = $this->registry->all()
+        return $this->registry->all()
             ->reject(fn(Application $application) => $this->internal->is($application))
             ->map(fn(Application $application) => $this->forApplication($application, $channels, $totals))
             ->values()
             ->all();
-
-        return ['at' => time(), 'apps' => $apps];
     }
 
     /**

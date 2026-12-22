@@ -219,8 +219,10 @@ degraded — watching must not look like serving.
 Its key and secret are derived from your `APP_KEY`, so every process that has the key
 agrees on them without coordinating, and rotating the key rotates these with it.
 
-A reading is pushed only when it differs from the last one, so a panel left open on an
-idle server costs nothing. `PATCHBAY_INTERNAL_INTERVAL` decides how often the server
+What is pushed is only that something changed, and the panel then re-reads through its own
+queries: everyone signed in shares the channel, so it names no application. Nothing is
+pushed while the figures stay the same, so a panel left open on an idle server costs
+nothing. `PATCHBAY_INTERNAL_INTERVAL` decides how often the server
 looks; it is deliberately separate from the metrics interval, which decides how much is
 stored rather than how fresh the screen is.
 
