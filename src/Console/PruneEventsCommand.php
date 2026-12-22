@@ -22,8 +22,17 @@ class PruneEventsCommand extends Command
             return self::SUCCESS;
         }
 
+        // Cast, anything that is not a number is zero days, which is every row.
+        $days = filter_var($days, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+
+        if ($days === false) {
+            $this->components->error('The retention must be a whole number of days, so nothing was pruned.');
+
+            return self::FAILURE;
+        }
+
         $model = config('patchbay.events.model', Event::class);
-        $before = Carbon::now()->subDays((int) $days);
+        $before = Carbon::now()->subDays($days);
 
         $deleted = $model::query()->where('recorded_at', '<', $before)->delete();
 
