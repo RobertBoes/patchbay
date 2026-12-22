@@ -8,6 +8,9 @@ use Laravel\Reverb\Application;
 interface AppSource
 {
     /**
+     * Every active application. Throw rather than return only some of them:
+     * clients of an application that is missing are disconnected.
+     *
      * @return Collection<int, Application>
      */
     public function load(): Collection;
