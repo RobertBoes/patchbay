@@ -91,11 +91,13 @@ class AppStats extends StatsOverviewWidget
      */
     protected function peakConnections(): int
     {
+        // ponytail: added up in PHP, about 1,440 rows a server at the default
+        // interval; do it in SQL if samples a few seconds apart get slow.
         return (int) $this->recordedMetrics()
-            ->selectRaw('SUM(connections) as total')
-            ->groupBy('recorded_at')
-            ->orderByDesc('total')
-            ->value('total');
+            ->get(['server', 'recorded_at', 'connections'])
+            ->groupBy(fn(Metric $metric) => $metric->moment())
+            ->map(Metric::connectionsHeld(...))
+            ->max();
     }
 
     protected function recordedMetrics(): Builder

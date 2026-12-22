@@ -7,6 +7,7 @@ use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use RobertBoes\Patchbay\Filament\Widgets\AppConnectionsChart;
 use RobertBoes\Patchbay\Filament\Widgets\AppStats;
+use RobertBoes\Patchbay\Filament\Widgets\ConnectionsChart;
 use RobertBoes\Patchbay\Models\App;
 use RobertBoes\Patchbay\Models\Metric;
 use RobertBoes\Patchbay\Tests\FilamentTestCase;
@@ -79,6 +80,30 @@ class AppWidgetsTest extends FilamentTestCase
         Livewire::test(AppStats::class, ['record' => $app])->assertSee('13');
     }
 
+    public function test_the_peak_adds_up_servers_that_sample_seconds_apart(): void
+    {
+        $app = App::factory()->create();
+        $at = Carbon::now()->subHour()->startOfMinute();
+
+        $this->sample($app, connections: 60, at: $at->copy()->addSeconds(5), server: 'one');
+        $this->sample($app, connections: 73, at: $at->copy()->addSeconds(40), server: 'two');
+
+        Livewire::test(AppStats::class, ['record' => $app])->assertSee('133');
+    }
+
+    public function test_the_peak_adds_up_servers_that_sample_minutes_apart(): void
+    {
+        config()->set('patchbay.metrics.interval', 300);
+
+        $app = App::factory()->create();
+        $at = Carbon::createFromTimestamp(intdiv(Carbon::now()->subHour()->getTimestamp(), 300) * 300);
+
+        $this->sample($app, connections: 60_000, at: $at->copy()->addSeconds(30), server: 'one');
+        $this->sample($app, connections: 73_000, at: $at->copy()->addSeconds(170), server: 'two');
+
+        Livewire::test(AppStats::class, ['record' => $app])->assertSee('133,000');
+    }
+
     public function test_the_stats_hold_their_shape_before_the_first_sample(): void
     {
         $app = App::factory()->create();
@@ -97,20 +122,53 @@ class AppWidgetsTest extends FilamentTestCase
         $this->sample($app, connections: 4, at: $at);
         $this->sample($other, connections: 11, at: $at);
 
-        // getData() is protected, and the chart renders its payload through
-        // Livewire's lazy load rather than the initial response.
-        $chart = new class extends AppConnectionsChart {
+        $chart = $this->chart();
+        $chart->record = $app;
+
+        $this->assertSame([4], $chart->data()['datasets'][0]['data']);
+
+        Livewire::test(AppConnectionsChart::class, ['record' => $app])->assertOk();
+    }
+
+    public function test_the_chart_counts_a_server_once_a_minute_however_often_it_samples(): void
+    {
+        $app = App::factory()->create();
+        $other = App::factory()->create();
+        $minute = Carbon::now()->subHour()->startOfMinute();
+
+        foreach ([0, 20, 40] as $second) {
+            $at = $minute->copy()->addSeconds($second);
+
+            $this->sample($app, connections: 5, sent: 1, at: $at, server: 'one');
+            $this->sample($other, connections: 2, sent: 1, at: $at, server: 'one');
+            $this->sample($app, connections: 4, received: 1, at: $at->copy()->addSeconds(3), server: 'two');
+        }
+
+        $chart = new class extends ConnectionsChart {
             public function data(): array
             {
                 return $this->getData();
             }
         };
 
-        $chart->record = $app;
+        [$connections, $messages] = $chart->data()['datasets'];
 
-        $this->assertSame([4], $chart->data()['datasets'][0]['data']);
+        $this->assertSame([11], $connections['data'], 'A gauge read three times is not three times the clients.');
+        $this->assertSame([9], $messages['data'], 'Messages are counters, so every sample adds up.');
+    }
 
-        Livewire::test(AppConnectionsChart::class, ['record' => $app])->assertOk();
+    /**
+     * getData() is protected, and the chart renders its payload through
+     * Livewire's lazy load rather than the initial response.
+     */
+    protected function chart(): AppConnectionsChart
+    {
+        return new class extends AppConnectionsChart {
+            public function data(): array
+            {
+                return $this->getData();
+            }
+        };
     }
 
     public function test_the_widgets_are_hidden_when_metrics_are_disabled(): void
