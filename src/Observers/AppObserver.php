@@ -37,7 +37,7 @@ class AppObserver
     public function created(App $app): void
     {
         if ($app->active) {
-            $this->publish(AppChange::upsert($app->id));
+            $this->publish($app, AppChange::upsert($app->id));
         }
     }
 
@@ -47,25 +47,28 @@ class AppObserver
             return;
         }
 
-        $this->publish($app->active
+        $this->publish($app, $app->active
             ? AppChange::upsert($app->id)
             : AppChange::delete($app->id));
     }
 
     public function deleted(App $app): void
     {
-        $this->publish(AppChange::delete($app->id));
+        $this->publish($app, AppChange::delete($app->id));
     }
 
     public function restored(App $app): void
     {
         if ($app->active) {
-            $this->publish(AppChange::upsert($app->id));
+            $this->publish($app, AppChange::upsert($app->id));
         }
     }
 
-    protected function publish(AppChange $change): void
+    protected function publish(App $app, AppChange $change): void
     {
-        $this->driver->publish($change);
+        // The server reads the row as soon as it hears of the change, which
+        // inside a transaction would still be the old one. Not the whole
+        // observer after commit: creating() has to run before the insert.
+        $app->getConnection()->afterCommit(fn() => $this->driver->publish($change));
     }
 }

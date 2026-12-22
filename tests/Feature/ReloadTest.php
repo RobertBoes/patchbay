@@ -112,6 +112,31 @@ class ReloadTest extends TestCase
         $this->assertSame(AppChange::UPSERT, $result['changes'][0]->operation);
     }
 
+    public function test_a_change_is_published_once_its_transaction_commits(): void
+    {
+        $app = App::create(['name' => 'test']);
+        $this->drain();
+
+        DB::transaction(function () use ($app) {
+            $app->update(['active' => false]);
+
+            // Told now, the server would read the row as it still is to
+            // everyone else and keep serving the application.
+            $this->assertCount(0, $this->drain()['changes']);
+        });
+
+        $this->assertCount(1, $this->drain()['changes']);
+    }
+
+    public function test_a_change_that_is_rolled_back_is_not_published(): void
+    {
+        DB::beginTransaction();
+        App::create(['name' => 'test']);
+        DB::rollBack();
+
+        $this->assertCount(0, $this->drain()['changes']);
+    }
+
     public function test_renaming_an_application_publishes_nothing(): void
     {
         $app = App::create(['name' => 'test']);
