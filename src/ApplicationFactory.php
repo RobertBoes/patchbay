@@ -36,7 +36,7 @@ class ApplicationFactory
     /**
      * Reverb 1.14 added this argument, and 1.13 refuses a name it does not
      * know. A config published before it existed has no default for it, which
-     * leaves Reverb's own; cast from null it would be a limit of none.
+     * leaves Reverb's own; cast from empty it would let no one subscribe.
      *
      * @return array{maxChannelsPerConnection?: int}
      */
@@ -44,7 +44,7 @@ class ApplicationFactory
     {
         $limit = $this->config->get('patchbay.defaults.max_channels_per_connection');
 
-        return $limit !== null && method_exists(Application::class, 'maxChannelsPerConnection')
+        return filled($limit) && method_exists(Application::class, 'maxChannelsPerConnection')
             ? ['maxChannelsPerConnection' => (int) $limit]
             : [];
     }

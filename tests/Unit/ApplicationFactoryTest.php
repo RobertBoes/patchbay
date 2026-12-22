@@ -159,6 +159,10 @@ class ApplicationFactoryTest extends TestCase
         config()->set('patchbay.defaults.max_channels_per_connection', '25');
         $this->assertSame(25, $this->factory()->make($this->attributes())->maxChannelsPerConnection());
 
+        // A blank line in .env. Taken as zero, no client could subscribe.
+        config()->set('patchbay.defaults.max_channels_per_connection', '');
+        $this->assertSame(1000, $this->factory()->make($this->attributes())->maxChannelsPerConnection());
+
         // A config published before the setting existed.
         config()->set('patchbay.defaults', ['ping_interval' => 60]);
         $this->assertSame(1000, $this->factory()->make($this->attributes())->maxChannelsPerConnection());

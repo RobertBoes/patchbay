@@ -284,7 +284,8 @@ Per-application defaults are the settings Reverb defines on an application —
 `allowed_origins`, `accept_client_events_from` and `rate_limiting` — and they read the
 same `REVERB_APP_*` environment variables Reverb reads, so an existing `.env` keeps
 working. `max_channels_per_connection` is read the same way but is one limit for the
-whole server. Switching provider empties Reverb's `apps.apps` array; it does not change
+whole server; if you published the config before it existed, add the key to `defaults`.
+Switching provider empties Reverb's `apps.apps` array; it does not change
 what an application means.
 
 > **The cache store must be shared between processes.** The control panel and the Reverb
