@@ -129,6 +129,9 @@ return [
 
         'max_connections' => env('REVERB_APP_MAX_CONNECTIONS'),
 
+        // For every application, and used from Reverb 1.14 on.
+        'max_channels_per_connection' => env('REVERB_APP_MAX_CHANNELS_PER_CONNECTION', 1000),
+
         'accept_client_events_from' => env('REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM', 'members'),
 
         'allowed_origins' => ['*'],
