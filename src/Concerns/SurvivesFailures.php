@@ -13,14 +13,18 @@ use Throwable;
  */
 trait SurvivesFailures
 {
-    protected function survive(string $task, callable $callback): void
+    protected function survive(string $task, callable $callback): bool
     {
         try {
             $callback();
+
+            return true;
         } catch (Throwable $exception) {
             report($exception);
 
             Log::error("Patchbay {$task} failed: {$exception->getMessage()}");
+
+            return false;
         }
     }
 }

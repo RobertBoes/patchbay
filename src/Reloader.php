@@ -25,7 +25,12 @@ class Reloader
 {
     use SurvivesFailures;
 
+    /** Seconds before a failed reload is tried again. */
+    public const RETRY_AFTER = 30;
+
     protected bool $listening = false;
+
+    protected bool $retrying = false;
 
     public function __construct(
         protected Registry $registry,
@@ -48,17 +53,38 @@ class Reloader
             return;
         }
 
+        // Listening first: a change published while the applications are being
+        // read would otherwise fall between the two and wait for a reconcile.
+        $this->driver->listen(
+            fn(AppChange $change) => $this->reload(fn() => $this->apply($change)),
+            fn() => $this->reload(fn() => $this->reloadAll()),
+        );
+
         $this->reloadAll();
         $this->recordMetrics();
         $this->pushStats();
         $this->beat();
 
-        $this->driver->listen(
-            fn(AppChange $change) => $this->survive('reload', fn() => $this->apply($change)),
-            fn() => $this->survive('reload', fn() => $this->reloadAll()),
-        );
-
         $this->listening = true;
+    }
+
+    /**
+     * A driver hands over each change once and moves past it, so one that
+     * could not be applied is made good with a full reload.
+     */
+    protected function reload(callable $callback): void
+    {
+        if ($this->survive('reload', $callback) || $this->retrying) {
+            return;
+        }
+
+        $this->retrying = true;
+
+        $this->loop->addTimer(self::RETRY_AFTER, function () {
+            $this->retrying = false;
+
+            $this->reload(fn() => $this->reloadAll());
+        });
     }
 
     protected function recordMetrics(): void

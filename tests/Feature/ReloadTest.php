@@ -2,9 +2,19 @@
 
 namespace RobertBoes\Patchbay\Tests\Feature;
 
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Schema;
+use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
+use React\EventLoop\LoopInterface;
+use React\EventLoop\TimerInterface;
+use RobertBoes\Patchbay\ApplicationFactory;
+use RobertBoes\Patchbay\Contracts\AppSource;
 use RobertBoes\Patchbay\Contracts\ReloadDriver;
 use RobertBoes\Patchbay\Models\App;
 use RobertBoes\Patchbay\Internal\InternalApp;
@@ -98,6 +108,147 @@ class ReloadTest extends TestCase
         $this->loop->run();
 
         Exceptions::assertReported(RuntimeException::class);
+    }
+
+    public function test_a_change_that_could_not_be_applied_is_made_good_later(): void
+    {
+        Exceptions::fake();
+        $app = App::create(['name' => 'test']);
+
+        $driver = new class implements ReloadDriver {
+            public \Closure $onChange;
+
+            public function publish(AppChange $change): void
+            {
+                //
+            }
+
+            public function listen(callable $onChange, callable $onDesync): void
+            {
+                $this->onChange = $onChange(...);
+            }
+
+            public function stopListening(): void
+            {
+                //
+            }
+        };
+
+        $timers = [];
+        $loop = Mockery::mock(LoopInterface::class);
+        $loop->shouldReceive('addPeriodicTimer')->andReturn(Mockery::mock(TimerInterface::class));
+        $loop->shouldReceive('addTimer')->andReturnUsing(function ($interval, $callback) use (&$timers) {
+            $timers[] = $callback;
+
+            return Mockery::mock(TimerInterface::class);
+        });
+
+        $this->app->instance(ReloadDriver::class, $driver);
+        $this->app->instance(LoopInterface::class, $loop);
+
+        $this->reloader()->start();
+        $this->assertNotNull($this->app->make(Registry::class)->findById($app->id));
+
+        $app->updateQuietly(['active' => false]);
+
+        // The database is gone for as long as the table has another name.
+        Schema::rename('patchbay_apps', 'elsewhere');
+        ($driver->onChange)(AppChange::upsert($app->id));
+        ($driver->onChange)(AppChange::upsert($app->id));
+
+        $this->assertCount(1, $timers, 'One retry covers every change that failed.');
+        array_shift($timers)();
+        $this->assertCount(1, $timers, 'A retry that fails is tried again.');
+
+        Schema::rename('elsewhere', 'patchbay_apps');
+        array_shift($timers)();
+
+        $this->assertCount(0, $timers);
+        $this->assertNull($this->app->make(Registry::class)->findById($app->id));
+    }
+
+    public function test_a_change_published_while_the_server_loads_is_not_missed(): void
+    {
+        $app = App::create(['name' => 'test']);
+
+        $source = Mockery::mock(AppSource::class);
+        $source->shouldReceive('load')->andReturnUsing(function () use ($app) {
+            $applications = new Collection([$this->app->make(ApplicationFactory::class)->make($app->makeVisible('secret')->toArray())]);
+
+            // Read already, so the server holds it as it was.
+            $app->update(['active' => false]);
+
+            return $applications;
+        });
+        $this->app->instance(AppSource::class, $source);
+
+        $this->reloader()->start();
+
+        $changes = $this->drain()['changes'];
+        $this->assertCount(1, $changes);
+        $this->assertTrue($changes[0]->isDelete());
+    }
+
+    public function test_a_log_that_could_not_be_read_is_read_again(): void
+    {
+        $failing = true;
+
+        $store = Mockery::mock(Cache::class);
+        $store->shouldReceive('get')->andReturnUsing(function (string $key) use (&$failing) {
+            if ($key === 'patchbay:version') {
+                return 1;
+            }
+
+            return $failing
+                ? throw new RuntimeException('The cache went away.')
+                : [AppChange::delete('app-1', 1)->toArray()];
+        });
+
+        $cache = Mockery::mock(CacheFactory::class);
+        $cache->shouldReceive('store')->andReturn($store);
+
+        $driver = new CacheReloadDriver($cache, $this->loop);
+        $changes = [];
+        $onChange = function (AppChange $change) use (&$changes) {
+            $changes[] = $change->id;
+        };
+
+        try {
+            $driver->drain($onChange, fn() => null);
+        } catch (RuntimeException) {
+            $failing = false;
+        }
+
+        $driver->drain($onChange, fn() => null);
+
+        $this->assertSame(['app-1'], $changes);
+    }
+
+    #[DataProvider('reconcileIntervals')]
+    public function test_reconciling_can_be_turned_off(mixed $interval, int $timers): void
+    {
+        config()->set('patchbay.reload.reconcile_every', $interval);
+
+        $loop = Mockery::mock(LoopInterface::class);
+        $loop->shouldReceive('addPeriodicTimer')->times($timers)->andReturn(Mockery::mock(TimerInterface::class));
+        $this->app->instance(LoopInterface::class, $loop);
+
+        $this->driver()->listen(fn() => null, fn() => null);
+
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * @return array<string, array{mixed, int}>
+     */
+    public static function reconcileIntervals(): array
+    {
+        return [
+            'off' => [null, 1],
+            'zero' => [0, 1],
+            'blank in the environment' => ['', 1],
+            'on' => ['300', 2],
+        ];
     }
 
     public function test_creating_an_application_publishes_an_upsert(): void
