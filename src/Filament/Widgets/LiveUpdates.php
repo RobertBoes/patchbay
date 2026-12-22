@@ -10,11 +10,11 @@ use RobertBoes\Patchbay\Internal\InternalApp;
  * Holds the panel's own connection to the server, so figures follow what the
  * server is doing rather than a timer.
  *
- * The server pushes a reading only when it differs from the last one, and
- * this asks the page to re-read itself when one arrives. Nothing is rendered
- * from the pushed figures: every widget keeps drawing from the source it
- * already had, so there is one way for a number to reach the screen rather
- * than two that can disagree.
+ * The server pushes only when its reading differs from the last one, and
+ * this asks the page to re-read itself when one arrives. The push carries no
+ * figures: every widget keeps drawing from the source it already had, so
+ * there is one way for a number to reach the screen rather than two that can
+ * disagree.
  */
 class LiveUpdates extends Widget
 {
@@ -35,9 +35,8 @@ class LiveUpdates extends Widget
     /**
      * Signs this page's subscription to the internal channel.
      *
-     * The channel is private and carries readings for every application, so
-     * it is signed for signed-in users only. It reports what the server is
-     * holding, not anything an application sent.
+     * Signed for signed-in users only, whichever applications they may see:
+     * the channel carries that something changed, never what or whose.
      *
      * @return array{auth: string}|null
      */

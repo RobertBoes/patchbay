@@ -66,12 +66,11 @@ class StatsBroadcasterTest extends TestCase
         );
     }
 
-    public function test_it_pushes_what_the_server_is_holding(): void
+    public function test_it_says_that_something_changed_and_not_what(): void
     {
         $this->fakeServer(['orders' => 3, 'presence-chat' => 2], connections: 5);
 
-        $app = App::create(['name' => 'one']);
-        $this->load($app);
+        $this->load(App::create(['name' => 'one']));
 
         $this->assertTrue($this->broadcaster()->publish());
 
@@ -79,27 +78,34 @@ class StatsBroadcasterTest extends TestCase
         $this->assertSame(StatsBroadcaster::EVENT, $payload['event']);
         $this->assertSame(InternalApp::CHANNEL, $payload['channel']);
 
-        $data = json_decode($payload['data'], true);
-        $this->assertCount(1, $data['apps']);
-        $this->assertSame($app->id, $data['apps'][0]['id']);
-        $this->assertSame(5, $data['apps'][0]['connections']);
-        $this->assertSame(
-            [['name' => 'orders', 'subscribers' => 3, 'presence' => false],
-                ['name' => 'presence-chat', 'subscribers' => 2, 'presence' => true]],
-            $data['apps'][0]['channels'],
-        );
+        // Everyone signed in to the panel shares the channel, including users
+        // who may see only some of the applications.
+        $this->assertSame(['at'], array_keys(json_decode($payload['data'], true)));
     }
 
-    public function test_it_does_not_report_on_the_panels_own_application(): void
+    public function test_a_reading_that_moved_is_pushed(): void
+    {
+        $this->load(App::create(['name' => 'one']));
+        $broadcaster = $this->broadcaster();
+
+        foreach ([['orders' => 3], ['orders' => 4], ['invoices' => 4]] as $channels) {
+            $this->fakeServer($channels, connections: 1);
+
+            $this->assertTrue($broadcaster->publish());
+        }
+
+        $this->assertCount(3, $this->broadcast);
+    }
+
+    public function test_the_panels_own_application_is_not_a_change(): void
     {
         $this->fakeServer(connections: 1);
+        $broadcaster = $this->broadcaster();
+        $broadcaster->publish();
 
         $this->app->make(Registry::class)->put($this->app->make(InternalApp::class)->application());
 
-        $this->broadcaster()->publish();
-
-        $data = json_decode($this->broadcast[0]['data'], true);
-        $this->assertSame([], $data['apps']);
+        $this->assertFalse($broadcaster->publish(), 'Watching must not look like serving.');
     }
 
     public function test_an_unchanged_reading_is_not_pushed_again(): void
