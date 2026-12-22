@@ -1,0 +1,57 @@
+# Changelog
+
+## [0.1.1](https://github.com/RobertBoes/patchbay/compare/v0.1.0...v0.1.1) (2026-12-22)
+
+
+### Features
+
+* bound the connection limit on the form and explain a reached limit ([fd1a5f2](https://github.com/RobertBoes/patchbay/commit/fd1a5f28524d562652d89db7e8cd1e67b6f89ee3))
+* debug console, client snippets and an empty state ([684f81f](https://github.com/RobertBoes/patchbay/commit/684f81f43b93110b6f200f734161e5fc24e35dd5))
+* dynamic Reverb applications ([d57ffb6](https://github.com/RobertBoes/patchbay/commit/d57ffb698af5d53611db03209967478bd49912cd))
+* edit an application's rate limit on the dashboard ([#2](https://github.com/RobertBoes/patchbay/issues/2)) ([585e684](https://github.com/RobertBoes/patchbay/commit/585e684c9f9558a9a2a4d89785b5b6975dd64dbc))
+* event log, live dashboard updates and channel occupancy ([b1164ba](https://github.com/RobertBoes/patchbay/commit/b1164ba9b4edce1f912ce9050bfdc2142449c052))
+* event log, live updates and the debug console ([d666706](https://github.com/RobertBoes/patchbay/commit/d666706b24e1faff8099f7fab7f27f5c03bde2ab))
+* report server health from a heartbeat inside Reverb ([57c3283](https://github.com/RobertBoes/patchbay/commit/57c3283827b9ddb20ccc0f8d4d134f985bb351fc))
+* require permission to update for the secret and the debug console ([a7bb9e0](https://github.com/RobertBoes/patchbay/commit/a7bb9e0efb98fde19cd4dbc909ca43e983d9234a))
+* require permission to update for the secret and the debug console ([1218225](https://github.com/RobertBoes/patchbay/commit/121822506bd4e44e55c6a8309810b07bf8a55df4))
+* widgets on view app page ([a6e0053](https://github.com/RobertBoes/patchbay/commit/a6e00538938b0a805361e77d86e96b7d470e2c4b))
+
+
+### Bug Fixes
+
+* accept allowed origins written with a port or separated by commas ([b3a8135](https://github.com/RobertBoes/patchbay/commit/b3a81356df87da160f7653c918fabe0150af6933))
+* accept allowed origins written with a port or separated by commas ([a9fad5c](https://github.com/RobertBoes/patchbay/commit/a9fad5ced738e27995df6e1f2a9560e6d526c68e))
+* allowed origins written as URLs are reduced to their host. Reverb ([684f81f](https://github.com/RobertBoes/patchbay/commit/684f81f43b93110b6f200f734161e5fc24e35dd5))
+* application factory didn't allow for null values on origin ([89b23e4](https://github.com/RobertBoes/patchbay/commit/89b23e4f36f3be660d358c9734e2ac9ac74b58fa))
+* cap the debug console payload at Pusher's event limit ([13d6542](https://github.com/RobertBoes/patchbay/commit/13d65429417311cef6cc2252610a14bf2d5eb4e8))
+* cast rate limits for Reverb and admit the panel's origin on restricted apps ([6bf948d](https://github.com/RobertBoes/patchbay/commit/6bf948df94daed43c948c453e2a50317f1585c97))
+* count each running server once in the dashboard's figures ([4f6f71c](https://github.com/RobertBoes/patchbay/commit/4f6f71c4ae95951c8d629f8ac1849aa8b7a35fb5))
+* count each running server once in the dashboard's figures ([e7ec18e](https://github.com/RobertBoes/patchbay/commit/e7ec18e9eeecda2dfa58dd54a06e34a21a0b41d2))
+* disconnect every client of a revoked application ([46501a1](https://github.com/RobertBoes/patchbay/commit/46501a192640a7612c80fd7b436d828850987aea))
+* disconnect every client of a revoked application ([baf56f2](https://github.com/RobertBoes/patchbay/commit/baf56f254185d78cdb9eda4686027d4e39f57151))
+* encode the channel name in the users request as well ([24ce84c](https://github.com/RobertBoes/patchbay/commit/24ce84cd4c4e4d6b99b9860e035ec46ca1c4e6ac))
+* group samples by the interval when it is over a minute ([de3fda0](https://github.com/RobertBoes/patchbay/commit/de3fda0e20b2e0fc8f311b3836dd011bf432baf3))
+* keep disconnecting after one client fails to close ([18cfc1e](https://github.com/RobertBoes/patchbay/commit/18cfc1ea2a96dba13890380dc00a2ff3c933bd20))
+* keep one bad event or a large server from blocking what is recorded ([1e5dbf0](https://github.com/RobertBoes/patchbay/commit/1e5dbf017f9c896493371702433fc63e6cd3b29c))
+* keep one bad event or a large server from blocking what is recorded ([008d131](https://github.com/RobertBoes/patchbay/commit/008d131a1ba161ba3c29fff61ca99842e5cd7057))
+* let a replaced resource decide who may use the debug console ([2b27e20](https://github.com/RobertBoes/patchbay/commit/2b27e207a943d4c7f8f74743f652768788592364))
+* never widen an origin list that names no host ([ca2ac00](https://github.com/RobertBoes/patchbay/commit/ca2ac0034ddf79568880b7e0d6aa325207099b9b))
+* publish directly when the application's own connection has no transaction ([49bb1ae](https://github.com/RobertBoes/patchbay/commit/49bb1ae74786192337da3e946948cb6ec695ee4f))
+* push that the figures changed without the figures themselves ([e8499ee](https://github.com/RobertBoes/patchbay/commit/e8499ee5e3ec16511f20fe9a0699c408aaa0fec9))
+* push that the figures changed without the figures themselves ([21742ee](https://github.com/RobertBoes/patchbay/commit/21742eeb4201e2756f2c9ec18f304e317a9db57f))
+* read Reverb's limit on channels per connection ([54bf0e2](https://github.com/RobertBoes/patchbay/commit/54bf0e2bf57a5cd8d7e0d20ded2400d486c2d8b7))
+* read Reverb's limit on channels per connection ([6665739](https://github.com/RobertBoes/patchbay/commit/6665739b469c130d2e63c394327a4b785fb64dff))
+* read the running server correctly when it fails, is prefixed or has unusual user ids ([2f9d7ad](https://github.com/RobertBoes/patchbay/commit/2f9d7ad929b6efd9908b413a756f551b288af0fe))
+* read the running server correctly when it fails, is prefixed or has unusual user ids ([3608c27](https://github.com/RobertBoes/patchbay/commit/3608c27deab44b9c3db2b006298ae1b83cad5a76))
+* recover from a reload that failed or a change that was missed ([a95892b](https://github.com/RobertBoes/patchbay/commit/a95892b2de8392b1d58aef71ecf6785a64c38410))
+* recover from a reload that failed or a change that was missed ([dbb2c24](https://github.com/RobertBoes/patchbay/commit/dbb2c240e5312ae80d1404b765edf1119668c30e))
+* refuse a retention that is not a number of days instead of pruning everything ([2400b0b](https://github.com/RobertBoes/patchbay/commit/2400b0b8c11298359aa9ec1ce308359563d0e83d))
+* refuse a retention that is not a number of days instead of pruning everything ([e3ed0de](https://github.com/RobertBoes/patchbay/commit/e3ed0def6d3bea9f7e2116aa26c0fad659adbc6c))
+* require permission to update for deactivating and rotating ([b8f6e6a](https://github.com/RobertBoes/patchbay/commit/b8f6e6af026a1da09baf41b055e6ee385e42513d))
+* require permission to update for deactivating and rotating ([8c3a675](https://github.com/RobertBoes/patchbay/commit/8c3a67538f6254b57d92221c478b964e8686d4da))
+* require permission to update for disconnecting a user ([e9ed515](https://github.com/RobertBoes/patchbay/commit/e9ed515c8b4bb8fc311dd2f238412291ca6e6e31))
+* show the server's public address, and whether it answers there ([e099534](https://github.com/RobertBoes/patchbay/commit/e099534be233b6bf39a2a908218f4ae0811e5fbc))
+* tell the server about a change once it is committed ([bb3c63e](https://github.com/RobertBoes/patchbay/commit/bb3c63e3f6ed459f1540a4df73be4630194baac9))
+* tell the server about a change once it is committed ([eff36ee](https://github.com/RobertBoes/patchbay/commit/eff36eef6648f37a09d9dfd9013b6416891d2140))
+* treat a blank channel limit as unset ([f22f105](https://github.com/RobertBoes/patchbay/commit/f22f105e57e1450fc01e7b016e7a3a6b1cab61cc))
+* treat a blank connection limit as no limit ([c28edb4](https://github.com/RobertBoes/patchbay/commit/c28edb40c2f16096ebf2f6650cd78dca8d1b9b95))
