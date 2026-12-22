@@ -66,6 +66,39 @@ class ApplicationFactoryTest extends TestCase
         $this->assertSame(['app.example.com', 'localhost', '*.example.org'], $application->allowedOrigins());
     }
 
+    public function test_an_origin_with_a_port_a_path_or_capitals_is_reduced_to_its_host(): void
+    {
+        $application = $this->factory()->make($this->attributes([
+            'allowed_origins' => ['localhost:3000', '*.Example.com:8443', ' example.org/ ', 'HTTPS://App.example.net'],
+        ]));
+
+        $this->assertSame(
+            ['localhost', '*.example.com', 'example.org', 'app.example.net'],
+            $application->allowedOrigins(),
+        );
+    }
+
+    public function test_an_origin_that_names_no_host_admits_nobody(): void
+    {
+        // Reverb matches '' against a client that sends no origin.
+        $application = $this->factory()->make($this->attributes([
+            'allowed_origins' => ['https://', ' ', '*:3000', 'example.com'],
+        ]));
+
+        $this->assertSame(['example.com', 'localhost'], $application->allowedOrigins());
+    }
+
+    public function test_a_panel_origin_that_names_no_host_is_left_out(): void
+    {
+        foreach (['https://', 'dash.example.com:*'] as $origin) {
+            config()->set('patchbay.panel_origin', $origin);
+
+            $application = $this->factory()->make($this->attributes(['allowed_origins' => ['example.com']]));
+
+            $this->assertSame(['example.com'], $application->allowedOrigins());
+        }
+    }
+
     public function test_the_panel_may_connect_to_an_application_that_restricts_its_origins(): void
     {
         config()->set('patchbay.panel_origin', 'dash.example.com');

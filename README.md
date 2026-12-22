@@ -37,8 +37,9 @@ php artisan patchbay:create-app checkout --origins=example.com --no-interaction
 ```
 
 Origins are hostnames, `example.com` or `*.example.com`: Reverb matches them against the
-host of a connection's `Origin` header alone. One written as a URL is reduced to its
-host rather than refusing every client.
+host of a connection's `Origin` header alone. One written as a URL or with a port is
+reduced to its host rather than refusing every client. Separate several with a comma, or
+repeat `--origins`.
 
 An application that restricts its origins also admits the dashboard's own host, so the
 debug console can reach it without anyone listing it. That host is `PATCHBAY_PANEL_ORIGIN`,

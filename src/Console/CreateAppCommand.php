@@ -58,9 +58,20 @@ class CreateAppCommand extends Command
     {
         $model = config('patchbay.model', App::class);
 
+        // Split here as well as at the prompt: --origins=a.com,b.com reads
+        // as two, and stored as one it would match neither.
+        $origins = $this->splitOrigins(implode(',', $this->option('origins')));
+
+        // An empty variable in a script is a mistake, not a wish for any origin.
+        if ($origins === [] && $this->option('origins') !== []) {
+            $this->components->error('--origins was given without an origin. Leave it out to allow any.');
+
+            return self::FAILURE;
+        }
+
         $app = $model::create([
             'name' => $this->argument('name') ?: App::suggestName(),
-            'allowed_origins' => $this->option('origins') ?: ['*'],
+            'allowed_origins' => $origins ?: ['*'],
             'active' => ! $this->option('inactive'),
         ]);
 
