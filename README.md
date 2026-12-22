@@ -179,7 +179,7 @@ php artisan patchbay:prune-metrics
 Schedule that alongside your other pruning. Samples older than
 `patchbay.metrics.retain_days` are removed; one application recorded every minute
 produces about 43,000 rows a month. Set `PATCHBAY_METRICS_ENABLED=false` to record
-nothing.
+nothing, the event log below included.
 
 ## The event log
 

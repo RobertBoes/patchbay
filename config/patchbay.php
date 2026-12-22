@@ -52,8 +52,9 @@ return [
                 'via' => CacheReloadDriver::class,
 
                 // Cache store used to pass change signals to the server.
-                // Must be shared between the control panel and the server,
-                // so "array" and "file" will not work across processes.
+                // Must be shared between the control panel and the server, so
+                // "array" never works and "file" only when both run on one
+                // machine and see the same storage directory.
                 'store' => env('PATCHBAY_CACHE_STORE'),
 
                 // How often the server checks for changes, in seconds. Each
@@ -218,8 +219,9 @@ return [
     |
     | The last events each application carried, so the panel can answer what
     | went out and what came back rather than only how much did. Buffered in
-    | the server and written on the metrics timer, because a write for every
-    | frame would put the database in the path of every message.
+    | the server and written every few seconds, because a write for every
+    | frame would put the database in the path of every message. Recording
+    | runs beside the metrics, so turning those off turns this off as well.
     |
     | Protocol messages are never recorded: connecting, subscribing and
     | staying alive are what the protocol costs, not what an application sent.
@@ -300,8 +302,10 @@ return [
     | application's "options", which is what Reverb itself uses to address an
     | app's HTTP API, and what a consumer puts in REVERB_HOST and friends.
     |
-    | This is server-to-server traffic, so it is often a private address: a
-    | container name on an internal network rather than a public domain.
+    | The snippets hand this address out and the dashboard connects to it from
+    | the browser, so it has to be one a browser can reach. How the dashboard
+    | itself reaches the server, which may well be a private address, is
+    | "server.url" above.
     |
     */
 
