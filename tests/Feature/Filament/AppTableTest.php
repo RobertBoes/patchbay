@@ -128,12 +128,14 @@ class AppTableTest extends FilamentTestCase
 
         Livewire::test(ViewApp::class, ['record' => $app->id])
             ->assertActionHidden('rotateSecret')
+            ->assertActionHidden('disconnectUser')
             ->assertActionHidden('activation');
 
         $app->updateQuietly(['name' => 'editable']);
 
         Livewire::test(ViewApp::class, ['record' => $app->id])
             ->assertActionVisible('rotateSecret')
+            ->assertActionVisible('disconnectUser')
             ->assertActionVisible('activation');
     }
 

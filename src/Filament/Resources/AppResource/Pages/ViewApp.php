@@ -70,6 +70,7 @@ class ViewApp extends ViewRecord
     protected function disconnectUserAction(): Action
     {
         return Action::make('disconnectUser')
+            ->authorize(fn() => static::getResource()::canEdit($this->record))
             ->label(__('Disconnect a user'))
             ->icon('heroicon-m-signal-slash')
             ->color('gray')
