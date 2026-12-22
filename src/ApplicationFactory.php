@@ -107,7 +107,8 @@ class ApplicationFactory
 
     protected function nullableInt(mixed $value): ?int
     {
-        return $value === null ? null : (int) $value;
+        // A blank line in .env is no limit, where zero would refuse everyone.
+        return filled($value) ? (int) $value : null;
     }
 
     /**

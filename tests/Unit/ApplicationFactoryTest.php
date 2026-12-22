@@ -149,6 +149,13 @@ class ApplicationFactoryTest extends TestCase
         ], $this->factory()->make($this->attributes())->rateLimiting());
     }
 
+    public function test_a_blank_connection_limit_is_no_limit(): void
+    {
+        config()->set('patchbay.defaults.max_connections', '');
+
+        $this->assertNull($this->factory()->make($this->attributes())->maxConnections());
+    }
+
     public function test_the_limit_on_channels_reaches_reverb(): void
     {
         if (! method_exists(Application::class, 'maxChannelsPerConnection')) {
