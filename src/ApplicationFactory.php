@@ -18,6 +18,7 @@ class ApplicationFactory
     public function make(array $attributes): Application
     {
         return new Application(
+            ...$this->maxChannels(),
             id: (string) $attributes['id'],
             key: (string) $attributes['key'],
             secret: (string) $attributes['secret'],
@@ -30,6 +31,22 @@ class ApplicationFactory
             rateLimiting: $this->rateLimiting($attributes),
             options: $this->options($attributes),
         );
+    }
+
+    /**
+     * Reverb 1.14 added this argument, and 1.13 refuses a name it does not
+     * know. A config published before it existed has no default for it, which
+     * leaves Reverb's own; cast from empty it would let no one subscribe.
+     *
+     * @return array{maxChannelsPerConnection?: int}
+     */
+    protected function maxChannels(): array
+    {
+        $limit = $this->config->get('patchbay.defaults.max_channels_per_connection');
+
+        return filled($limit) && method_exists(Application::class, 'maxChannelsPerConnection')
+            ? ['maxChannelsPerConnection' => (int) $limit]
+            : [];
     }
 
     /**
@@ -101,7 +118,8 @@ class ApplicationFactory
 
     protected function nullableInt(mixed $value): ?int
     {
-        return $value === null ? null : (int) $value;
+        // A blank line in .env is no limit, where zero would refuse everyone.
+        return filled($value) ? (int) $value : null;
     }
 
     /**

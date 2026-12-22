@@ -182,6 +182,32 @@ class ApplicationFactoryTest extends TestCase
         ], $this->factory()->make($this->attributes())->rateLimiting());
     }
 
+    public function test_a_blank_connection_limit_is_no_limit(): void
+    {
+        config()->set('patchbay.defaults.max_connections', '');
+
+        $this->assertNull($this->factory()->make($this->attributes())->maxConnections());
+    }
+
+    public function test_the_limit_on_channels_reaches_reverb(): void
+    {
+        if (! method_exists(Application::class, 'maxChannelsPerConnection')) {
+            $this->markTestSkipped('Reverb 1.13 has no such limit.');
+        }
+
+        // As env() hands it over.
+        config()->set('patchbay.defaults.max_channels_per_connection', '25');
+        $this->assertSame(25, $this->factory()->make($this->attributes())->maxChannelsPerConnection());
+
+        // A blank line in .env. Taken as zero, no client could subscribe.
+        config()->set('patchbay.defaults.max_channels_per_connection', '');
+        $this->assertSame(1000, $this->factory()->make($this->attributes())->maxChannelsPerConnection());
+
+        // A config published before the setting existed.
+        config()->set('patchbay.defaults', ['ping_interval' => 60]);
+        $this->assertSame(1000, $this->factory()->make($this->attributes())->maxChannelsPerConnection());
+    }
+
     public function test_it_merges_connection_options_over_the_configured_ones(): void
     {
         config()->set('patchbay.options', ['host' => 'ws.example.test', 'port' => 443]);
