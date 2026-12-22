@@ -203,6 +203,15 @@ class ServerApiTest extends TestCase
         );
     }
 
+    public function test_a_channel_name_is_encoded_in_the_path(): void
+    {
+        Http::fake(['*' => Http::response(['users' => []])]);
+
+        $this->api()->channelUsers($this->application(), 'presence-a#b');
+
+        Http::assertSent(fn(Request $request) => str_contains($request->url(), '/channels/presence-a%23b/users?'));
+    }
+
     public function test_a_channel_that_keeps_no_identities_reports_nothing(): void
     {
         // The server answers 400 for a channel that is not presence.
@@ -223,6 +232,28 @@ class ServerApiTest extends TestCase
             && str_contains($request->url(), "/apps/{$application->id()}/users/7/terminate_connections")
             && str_contains($request->url(), 'auth_signature=')
             && str_contains($request->url(), 'body_md5=' . md5('{}')));
+    }
+
+    public function test_a_user_id_is_signed_the_way_it_is_sent(): void
+    {
+        Http::fake(['*' => Http::response('{}', 200)]);
+
+        $application = $this->application();
+        $this->api()->terminateUser($application, 'auth0|7 a');
+
+        Http::assertSent(function (Request $request) use ($application) {
+            $uri = $request->toPsrRequest()->getUri();
+            parse_str($uri->getQuery(), $query);
+            $signature = $query['auth_signature'];
+            unset($query['auth_signature']);
+            ksort($query);
+
+            // What the server does: the path off the wire, not decoded.
+            $canonical = implode("\n", ['POST', $uri->getPath(), urldecode(http_build_query($query))]);
+
+            return str_ends_with($uri->getPath(), '/users/auth0%7C7%20a/terminate_connections')
+                && hash_equals(hash_hmac('sha256', $canonical, $application->secret()), $signature);
+        });
     }
 
     public function test_a_refused_termination_reports_failure(): void
@@ -247,6 +278,46 @@ class ServerApiTest extends TestCase
 
         $this->assertFalse($metrics->available, 'Reporting zero connections would claim the server answered.');
         $this->assertSame(0, $metrics->connections);
+    }
+
+    public function test_connections_that_could_not_be_read_are_unavailable_rather_than_zero(): void
+    {
+        Http::fake([
+            '*/channels*' => Http::response(['channels' => ['orders' => []]]),
+            '*/connections*' => Http::response('', 500),
+        ]);
+
+        $this->assertFalse($this->api()->metrics($this->application())->available);
+    }
+
+    public function test_a_server_that_is_not_there_is_not_asked_again_straight_away(): void
+    {
+        config()->set('patchbay.server.cache_for', 5);
+
+        $asked = 0;
+        Http::fake(function () use (&$asked) {
+            $asked++;
+
+            throw new \Illuminate\Http\Client\ConnectionException('timed out');
+        });
+
+        $application = $this->application();
+
+        $this->assertFalse($this->api()->metrics($application)->available);
+        $this->assertFalse($this->api()->metrics($application)->available);
+        $this->assertSame(1, $asked, 'Each attempt waits out the timeout.');
+    }
+
+    public function test_the_status_command_says_where_it_looked(): void
+    {
+        config()->set('reverb.servers.reverb.host', '127.0.0.1');
+        config()->set('reverb.servers.reverb.port', 9999);
+
+        Http::fake(fn() => throw new \Illuminate\Http\Client\ConnectionException('refused'));
+
+        $this->artisan('patchbay:status')
+            ->expectsOutputToContain('Patchbay is looking at http://127.0.0.1:9999')
+            ->assertFailed();
     }
 
     public function test_a_failing_response_that_throws_is_unavailable(): void

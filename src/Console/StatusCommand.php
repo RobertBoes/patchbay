@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use RobertBoes\Patchbay\Contracts\AppSource;
 use RobertBoes\Patchbay\Server\Health;
 use RobertBoes\Patchbay\Server\HealthCheck;
+use RobertBoes\Patchbay\Server\ServerAddress;
 use RobertBoes\Patchbay\Server\ServerApi;
 
 class StatusCommand extends Command
@@ -14,14 +15,14 @@ class StatusCommand extends Command
 
     protected $description = 'Show the Reverb server status and what each application is doing';
 
-    public function handle(ServerApi $server, AppSource $source, HealthCheck $health): int
+    public function handle(ServerApi $server, AppSource $source, HealthCheck $health, ServerAddress $address): int
     {
         if (! $server->isRunning()) {
             $this->components->error('The Reverb server is not reachable.');
 
             $this->components->bulletList([
                 'Is it running? `php artisan reverb:start`',
-                'Patchbay is looking at ' . config('patchbay.server.url', 'the host and port from your reverb config') . '.',
+                'Patchbay is looking at ' . $address->url() . '.',
                 'Set PATCHBAY_SERVER_URL if the server listens somewhere else.',
                 'Set PATCHBAY_SERVER_VERIFY=false if it serves a certificate this machine does not trust.',
             ]);

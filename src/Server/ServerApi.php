@@ -77,6 +77,10 @@ class ServerApi
 
         $connections = $this->get($application, "/apps/{$application->id()}/connections");
 
+        if ($connections === null) {
+            return AppMetrics::unavailable();
+        }
+
         return new AppMetrics(
             available: true,
             connections: (int) ($connections['connections'] ?? 0),
@@ -94,7 +98,7 @@ class ServerApi
     {
         $users = $this->get(
             $application,
-            "/apps/{$application->id()}/channels/{$channel}/users",
+            "/apps/{$application->id()}/channels/" . rawurlencode($channel) . '/users',
         );
 
         if ($users === null) {
@@ -114,7 +118,9 @@ class ServerApi
      */
     public function terminateUser(Application $application, string $user): bool
     {
-        $path = "/apps/{$application->id()}/users/{$user}/terminate_connections";
+        // Encoded before it is signed: the server checks the path as it was
+        // sent, and an id like "auth0|7" is only ever sent encoded.
+        $path = "/apps/{$application->id()}/users/" . rawurlencode($user) . '/terminate_connections';
 
         // An empty body still has to be signed for, as the server checks the
         // digest it was given rather than whether one was needed.
@@ -163,27 +169,29 @@ class ServerApi
     }
 
     /**
-     * @return array<string, mixed>|null
-     */
-    /**
      * @param  array<string, string>  $query  Signed along with the rest, as the server verifies it.
+     * @return array<string, mixed>|null
      */
     protected function get(Application $application, string $path, array $query = []): ?array
     {
         $key = $application->id() . $path . ($query ? '?' . http_build_query($query) : '');
 
-        return $this->remember($key, function () use ($application, $path, $query) {
+        // A failure is held as false, since a cache does not keep null: every
+        // read of a server that is not there would wait out the timeout again.
+        $result = $this->remember($key, function () use ($application, $path, $query) {
             try {
                 $response = $this->request()->get(
                     $this->url($path),
                     $this->sign($application, 'GET', $path, $query),
                 );
             } catch (HttpClientException) {
-                return null;
+                return false;
             }
 
-            return $response->successful() ? $response->json() : null;
+            return $response->successful() ? $response->json() ?? false : false;
         });
+
+        return $result === false ? null : $result;
     }
 
     /**
