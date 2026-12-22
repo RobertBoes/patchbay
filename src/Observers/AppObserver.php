@@ -66,9 +66,19 @@ class AppObserver
 
     protected function publish(App $app, AppChange $change): void
     {
-        // The server reads the row as soon as it hears of the change, which
-        // inside a transaction would still be the old one. Not the whole
-        // observer after commit: creating() has to run before the insert.
-        $app->getConnection()->afterCommit(fn() => $this->driver->publish($change));
+        $connection = $app->getConnection();
+
+        // Asked first, because Laravel hands an after-commit callback to
+        // whichever connection opened a transaction last. That one rolling
+        // back would lose a change that was already saved here.
+        if ($connection->transactionLevel() === 0) {
+            $this->driver->publish($change);
+
+            return;
+        }
+
+        // Told any sooner, the server would read the row as it was. Not the
+        // whole observer after commit: creating() has to run before the insert.
+        $connection->afterCommit(fn() => $this->driver->publish($change));
     }
 }

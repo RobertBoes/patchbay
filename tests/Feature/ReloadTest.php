@@ -118,13 +118,31 @@ class ReloadTest extends TestCase
         $this->drain();
 
         DB::transaction(function () use ($app) {
-            $app->update(['active' => false]);
+            $app->update(['ping_interval' => 90]);
 
             // Told now, the server would read the row as it still is to
-            // everyone else and keep serving the application.
+            // everyone else and keep the old limit.
             $this->assertCount(0, $this->drain()['changes']);
         });
 
+        $this->assertCount(1, $this->drain()['changes']);
+    }
+
+    public function test_a_transaction_on_another_connection_does_not_hold_a_change_back(): void
+    {
+        config()->set('database.connections.patchbay', ['driver' => 'sqlite', 'database' => ':memory:']);
+        config()->set('patchbay.connection', 'patchbay');
+
+        $default = DB::getDefaultConnection();
+        DB::setDefaultConnection('patchbay');
+        (require __DIR__ . '/../../database/migrations/create_patchbay_apps_table.php')->up();
+        DB::setDefaultConnection($default);
+
+        DB::beginTransaction();
+        App::create(['name' => 'saved whatever the other connection does']);
+        DB::rollBack();
+
+        $this->assertSame(1, App::query()->count());
         $this->assertCount(1, $this->drain()['changes']);
     }
 
