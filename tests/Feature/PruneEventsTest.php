@@ -4,7 +4,9 @@ namespace RobertBoes\Patchbay\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RobertBoes\Patchbay\Models\Event;
+use RobertBoes\Patchbay\Models\Metric;
 use RobertBoes\Patchbay\Tests\TestCase;
 
 class PruneEventsTest extends TestCase
@@ -53,5 +55,43 @@ class PruneEventsTest extends TestCase
         $this->artisan('patchbay:prune-events')->assertSuccessful();
 
         $this->assertSame(1, Event::query()->count());
+    }
+
+    #[DataProvider('retentionsThatAreNotDays')]
+    public function test_a_retention_that_is_not_a_number_of_days_prunes_nothing(string $days): void
+    {
+        $this->event('kept', Carbon::now()->subYears(2));
+        Metric::create(['app_id' => '01m2sxpmj9wvk8jfmbwjq7k1kc', 'recorded_at' => Carbon::now()->subYears(2)]);
+
+        $this->artisan('patchbay:prune-events', ['--days' => $days])->assertFailed();
+        $this->artisan('patchbay:prune-metrics', ['--days' => $days])->assertFailed();
+
+        $this->assertSame(1, Event::query()->count());
+        $this->assertSame(1, Metric::query()->count());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function retentionsThatAreNotDays(): array
+    {
+        return [
+            'blank' => [''],
+            'a word' => ['week'],
+            'with a unit' => ['7d'],
+            'a fraction' => ['0.5'],
+            'negative' => ['-7'],
+        ];
+    }
+
+    public function test_the_environment_hands_over_a_string(): void
+    {
+        config()->set('patchbay.events.retain_days', '1');
+
+        $this->event('old', Carbon::now()->subDays(3));
+
+        $this->artisan('patchbay:prune-events')->assertSuccessful();
+
+        $this->assertSame(0, Event::query()->count());
     }
 }
