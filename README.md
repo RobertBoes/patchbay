@@ -111,6 +111,11 @@ server's HTTP API and shows it arriving over a live connection, private and pres
 channels included — the panel signs those subscriptions with the secret it already
 holds.
 
+With a policy on the model, looking and changing are separate. Revealing the secret,
+the debug console, rotating the secret, activating or deactivating, and disconnecting a
+user all need its `update`; without it the page shows the rest. That includes whoever
+just created the application, so allow `update` to anyone who may `create`.
+
 Deactivating an application from here disconnects its clients, and a single user's
 connections can be closed without touching anyone else's. That ends a session rather
 than barring anyone: the client is free to reconnect, and deactivating is what keeps

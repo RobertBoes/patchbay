@@ -15,9 +15,12 @@ use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\CreateApp;
 use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\EditApp;
 use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\ListApps;
 use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\ViewApp;
+use RobertBoes\Patchbay\Filament\Widgets\DebugConsole;
+use RobertBoes\Patchbay\Filament\Widgets\EventLog;
 use RobertBoes\Patchbay\Models\App;
 use RobertBoes\Patchbay\Tests\FilamentTestCase;
 use RobertBoes\Patchbay\Tests\Fixtures\FlippableAppPolicy;
+use RobertBoes\Patchbay\Tests\Fixtures\ReadOnlyAppPolicy;
 
 class AppResourceTest extends FilamentTestCase
 {
@@ -134,6 +137,48 @@ class AppResourceTest extends FilamentTestCase
             ->assertDontSee($app->secret)
             ->callAction('reveal')
             ->assertSee($app->secret);
+    }
+
+    public function test_the_secret_needs_permission_to_update(): void
+    {
+        Gate::policy(App::class, ReadOnlyAppPolicy::class);
+        $app = App::create(['name' => 'look, do not touch']);
+
+        Livewire::test(ViewApp::class, ['record' => $app->id])
+            ->assertOk()
+            ->assertActionHidden('reveal')
+            ->call('mountAction', 'reveal')
+            ->assertSet('secretRevealed', false)
+            // Livewire lets a browser set a public property without the button.
+            ->set('secretRevealed', true)
+            ->assertDontSee($app->secret)
+            ->assertDontSee('Reveal the secret to see this snippet.')
+            ->assertSee('You need permission to edit this application to see this snippet.');
+
+        // What creating an application leaves behind for the view page.
+        session()->put('patchbay.reveal', $app->id);
+        Livewire::test(ViewApp::class, ['record' => $app->id])->assertDontSee($app->secret);
+
+        $app->updateQuietly(['name' => 'editable']);
+
+        Livewire::test(ViewApp::class, ['record' => $app->id])
+            ->callAction('reveal')
+            ->assertSee($app->secret);
+    }
+
+    public function test_the_debug_console_is_left_out_without_permission_to_update(): void
+    {
+        Gate::policy(App::class, ReadOnlyAppPolicy::class);
+        $app = App::create(['name' => 'look, do not touch']);
+
+        Livewire::test(ViewApp::class, ['record' => $app->id])
+            ->assertDontSeeLivewire(DebugConsole::class)
+            ->assertSeeLivewire(EventLog::class);
+
+        $app->updateQuietly(['name' => 'editable']);
+
+        Livewire::test(ViewApp::class, ['record' => $app->id])
+            ->assertSeeLivewire(DebugConsole::class);
     }
 
     public function test_the_reveal_button_flips_on_the_first_click(): void

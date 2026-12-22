@@ -4,11 +4,13 @@ namespace RobertBoes\Patchbay\Tests\Feature\Filament;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use RobertBoes\Patchbay\Filament\Widgets\DebugConsole;
 use RobertBoes\Patchbay\Models\App;
 use RobertBoes\Patchbay\Tests\FilamentTestCase;
+use RobertBoes\Patchbay\Tests\Fixtures\ReadOnlyAppPolicy;
 
 class DebugConsoleTest extends FilamentTestCase
 {
@@ -41,6 +43,26 @@ class DebugConsoleTest extends FilamentTestCase
 
         Http::assertSent(fn(Request $request) => str_contains($request->url(), "/apps/{$app->id}/events")
             && $request->data() === ['name' => 'shipped', 'channels' => ['orders'], 'data' => '{"id":7}']);
+    }
+
+    public function test_sending_and_signing_need_permission_to_update(): void
+    {
+        Gate::policy(App::class, ReadOnlyAppPolicy::class);
+        $app = App::factory()->create(['name' => 'editable']);
+
+        // Open when the permission went away, so the page alone cannot tell.
+        $console = Livewire::test(DebugConsole::class, ['record' => $app]);
+        $this->assertNotNull($console->instance()->authorizeChannel('123.456', 'private-orders'));
+
+        $app->updateQuietly(['name' => 'look, do not touch']);
+
+        $console->call('send')->assertForbidden();
+        Http::assertNothingSent();
+
+        // A signed subscription may send client events, and reads what is private.
+        $this->assertNull(
+            Livewire::test(DebugConsole::class, ['record' => $app])->instance()->authorizeChannel('123.456', 'private-orders'),
+        );
     }
 
     public function test_the_payload_must_be_json_structure(): void
