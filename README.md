@@ -300,10 +300,9 @@ Deactivating or deleting an application disconnects the clients it still has ope
 just the ones that try to connect afterwards. An open connection was authenticated when
 it was established, so without this it would keep working indefinitely.
 
-Reverb tracks connections through channels and keeps no separate list of them, so this
-reaches every connection subscribed to at least one channel — the same set Reverb's own
-shutdown disconnects. A client that has connected but subscribed to nothing is not
-enumerable and survives until it subscribes or its activity timeout expires.
+That includes clients that connected but subscribed to nothing, from Reverb 1.14 on.
+Reverb 1.13 keeps no list of those, so there such a client stays connected until it
+leaves by itself.
 
 Set `patchbay.terminate_on_revoke` to `false` to leave open connections alone.
 
