@@ -47,9 +47,9 @@ class ApplicationFactory
 
     /**
      * Reverb matches each entry against the host of the connection's Origin
-     * header alone. "https://example.com" would never equal "example.com", so
-     * an origin written as a URL is reduced to its host rather than silently
-     * refusing every client.
+     * header alone. "https://example.com" or "example.com:3000" would never
+     * equal "example.com", so an origin is reduced to its host rather than
+     * silently refusing every client.
      *
      * An application that restricts its origins also admits the panel's own,
      * or the debug console could not connect to it; nobody should have to
@@ -60,10 +60,12 @@ class ApplicationFactory
      */
     protected function allowedOrigins(array $attributes): array
     {
-        $origins = array_values(array_map(
+        // Reverb takes an empty entry as a match for a client that sends no
+        // origin at all, so one that names no host is dropped.
+        $origins = array_values(array_filter(array_map(
             fn(string $origin) => $this->host($origin),
             (array) $this->setting($attributes, 'allowed_origins'),
-        ));
+        ), filled(...)));
 
         $panel = $this->panelOrigin();
 
@@ -83,9 +85,10 @@ class ApplicationFactory
 
     protected function host(string $origin): string
     {
-        return str_contains($origin, '://')
-            ? (string) parse_url($origin, PHP_URL_HOST)
-            : $origin;
+        // Browsers send the host in lower case, and Reverb compares exactly.
+        $origin = strtolower(trim($origin));
+
+        return (string) parse_url(str_contains($origin, '://') ? $origin : "//{$origin}", PHP_URL_HOST);
     }
 
     protected function nullableInt(mixed $value): ?int

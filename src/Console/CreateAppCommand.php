@@ -60,7 +60,9 @@ class CreateAppCommand extends Command
 
         $app = $model::create([
             'name' => $this->argument('name') ?: App::suggestName(),
-            'allowed_origins' => $this->option('origins') ?: ['*'],
+            // Split here as well as at the prompt: --origins=a.com,b.com reads
+            // as two, and stored as one it would match neither.
+            'allowed_origins' => $this->splitOrigins(implode(',', $this->option('origins'))) ?: ['*'],
             'active' => ! $this->option('inactive'),
         ]);
 
