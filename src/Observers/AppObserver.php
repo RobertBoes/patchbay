@@ -37,7 +37,7 @@ class AppObserver
     public function created(App $app): void
     {
         if ($app->active) {
-            $this->publish(AppChange::upsert($app->id));
+            $this->publish($app, AppChange::upsert($app->id));
         }
     }
 
@@ -47,25 +47,38 @@ class AppObserver
             return;
         }
 
-        $this->publish($app->active
+        $this->publish($app, $app->active
             ? AppChange::upsert($app->id)
             : AppChange::delete($app->id));
     }
 
     public function deleted(App $app): void
     {
-        $this->publish(AppChange::delete($app->id));
+        $this->publish($app, AppChange::delete($app->id));
     }
 
     public function restored(App $app): void
     {
         if ($app->active) {
-            $this->publish(AppChange::upsert($app->id));
+            $this->publish($app, AppChange::upsert($app->id));
         }
     }
 
-    protected function publish(AppChange $change): void
+    protected function publish(App $app, AppChange $change): void
     {
-        $this->driver->publish($change);
+        $connection = $app->getConnection();
+
+        // Asked first, because Laravel hands an after-commit callback to
+        // whichever connection opened a transaction last. That one rolling
+        // back would lose a change that was already saved here.
+        if ($connection->transactionLevel() === 0) {
+            $this->driver->publish($change);
+
+            return;
+        }
+
+        // Told any sooner, the server would read the row as it was. Not the
+        // whole observer after commit: creating() has to run before the insert.
+        $connection->afterCommit(fn() => $this->driver->publish($change));
     }
 }
