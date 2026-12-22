@@ -3,12 +3,15 @@
 namespace RobertBoes\Patchbay\Tests\Feature\Filament;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\ListApps;
+use RobertBoes\Patchbay\Filament\Resources\AppResource\Pages\ViewApp;
 use RobertBoes\Patchbay\Models\App;
 use RobertBoes\Patchbay\Tests\FilamentTestCase;
+use RobertBoes\Patchbay\Tests\Fixtures\ReadOnlyAppPolicy;
 
 class AppTableTest extends FilamentTestCase
 {
@@ -93,6 +96,47 @@ class AppTableTest extends FilamentTestCase
             ->callAction(TestAction::make('deactivate')->table()->bulk());
 
         $this->assertSame(0, App::query()->where('active', true)->count());
+    }
+
+    public function test_the_row_action_needs_permission_to_update(): void
+    {
+        Gate::policy(App::class, ReadOnlyAppPolicy::class);
+        $app = App::create(['name' => 'look, do not touch']);
+
+        Livewire::test(ListApps::class)
+            ->assertActionHidden(TestAction::make('activation')->table($app));
+    }
+
+    public function test_bulk_deactivation_skips_applications_the_user_may_not_update(): void
+    {
+        Gate::policy(App::class, ReadOnlyAppPolicy::class);
+        $locked = App::create(['name' => 'look, do not touch']);
+        $editable = App::create(['name' => 'editable']);
+
+        Livewire::test(ListApps::class)
+            ->selectTableRecords([$locked->id, $editable->id])
+            ->callAction(TestAction::make('deactivate')->table()->bulk());
+
+        $this->assertTrue($locked->fresh()->active);
+        $this->assertFalse($editable->fresh()->active);
+    }
+
+    public function test_the_view_page_changes_nothing_without_permission_to_update(): void
+    {
+        Gate::policy(App::class, ReadOnlyAppPolicy::class);
+        $app = App::create(['name' => 'look, do not touch']);
+
+        Livewire::test(ViewApp::class, ['record' => $app->id])
+            ->assertActionHidden('rotateSecret')
+            ->assertActionHidden('disconnectUser')
+            ->assertActionHidden('activation');
+
+        $app->updateQuietly(['name' => 'editable']);
+
+        Livewire::test(ViewApp::class, ['record' => $app->id])
+            ->assertActionVisible('rotateSecret')
+            ->assertActionVisible('disconnectUser')
+            ->assertActionVisible('activation');
     }
 
     public function test_deleting_from_the_row_removes_the_application(): void

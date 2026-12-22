@@ -70,6 +70,7 @@ class ViewApp extends ViewRecord
     protected function disconnectUserAction(): Action
     {
         return Action::make('disconnectUser')
+            ->authorize(fn() => static::getResource()::canEdit($this->record))
             ->label(__('Disconnect a user'))
             ->icon('heroicon-m-signal-slash')
             ->color('gray')
@@ -122,6 +123,7 @@ class ViewApp extends ViewRecord
     protected function rotateSecretAction(): Action
     {
         return Action::make('rotateSecret')
+            ->authorize(fn() => static::getResource()::canEdit($this->record))
             ->label(__('Rotate secret'))
             ->icon('heroicon-m-arrow-path')
             ->color('danger')
@@ -148,6 +150,7 @@ class ViewApp extends ViewRecord
     protected function activationAction(): Action
     {
         return Action::make('activation')
+            ->authorize(fn() => static::getResource()::canEdit($this->record))
             ->label(fn() => $this->isActive() ? __('Deactivate') : __('Activate'))
             ->icon(fn() => $this->isActive() ? 'heroicon-m-pause-circle' : 'heroicon-m-play-circle')
             ->color(fn() => $this->isActive() ? 'warning' : 'success')

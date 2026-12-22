@@ -320,6 +320,7 @@ class AppResource extends Resource
             ])
             ->bulkActions([
                 BulkAction::make('deactivate')
+                    ->authorizeIndividualRecords(fn(Model $record) => static::canEdit($record))
                     ->label(__('Deactivate selected'))
                     ->icon('heroicon-m-pause-circle')
                     ->color('warning')
@@ -335,6 +336,7 @@ class AppResource extends Resource
     protected static function activationAction(): Action
     {
         return Action::make('activation')
+            ->authorize(fn(Model $record) => static::canEdit($record))
             ->label(fn(Model $record) => $record->active ? __('Deactivate') : __('Activate'))
             ->icon(fn(Model $record) => $record->active ? 'heroicon-m-pause-circle' : 'heroicon-m-play-circle')
             ->color(fn(Model $record) => $record->active ? 'warning' : 'success')
