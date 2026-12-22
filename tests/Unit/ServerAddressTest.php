@@ -112,6 +112,18 @@ class ServerAddressTest extends TestCase
         $this->assertStringEndsWith(':9000', $this->address()->url());
     }
 
+    public function test_it_includes_the_path_the_server_prefixes_its_routes_with(): void
+    {
+        config()->set('reverb.servers.reverb.host', '127.0.0.1');
+        config()->set('reverb.servers.reverb.port', 8080);
+
+        foreach (['/ws', 'ws', 'ws/'] as $path) {
+            config()->set('reverb.servers.reverb.path', $path);
+
+            $this->assertSame('http://127.0.0.1:8080/ws', $this->address()->url());
+        }
+    }
+
     public function test_it_follows_the_configured_default_server(): void
     {
         config()->set('reverb.default', 'other');

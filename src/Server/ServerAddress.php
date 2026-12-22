@@ -20,7 +20,7 @@ class ServerAddress
 
         $scheme = $this->isSecure() ? 'https' : 'http';
 
-        return "{$scheme}://{$this->host()}:{$this->port()}";
+        return "{$scheme}://{$this->host()}:{$this->port()}{$this->path()}";
     }
 
     /**
@@ -68,6 +68,14 @@ class ServerAddress
     protected function port(): int|string
     {
         return $this->config->get($this->server('port'), 8080);
+    }
+
+    /** The prefix Reverb puts before every route, when REVERB_SERVER_PATH sets one. */
+    protected function path(): string
+    {
+        $path = trim((string) $this->config->get($this->server('path')), '/');
+
+        return $path === '' ? '' : "/{$path}";
     }
 
     protected function hostname(): ?string
