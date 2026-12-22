@@ -70,16 +70,27 @@ class ServerStatus extends StatsOverviewWidget
     }
 
     /**
+     * Only servers still recording. One that is gone keeps its last sample
+     * until it is pruned, and a container is a new server on every deploy, so
+     * counting them all would add connections nobody holds any more. Judged
+     * against the newest sample rather than the clock, so the last known
+     * figure stays up when every server has stopped.
+     *
      * @param  class-string  $model
      * @return Collection<int, Metric>
      */
     protected function latestSamplePerServer(string $model): Collection
     {
-        return $model::query()
+        $samples = $model::query()
             ->select('server')
             ->selectRaw('MAX(recorded_at) as recorded_at')
             ->groupBy('server')
             ->get();
+
+        $cutoff = $samples->max('recorded_at')?->copy()
+            ->subSeconds(max(1, (int) config('patchbay.metrics.interval', 60)) * 2);
+
+        return $samples->filter(fn($sample) => $sample->recorded_at >= $cutoff)->values();
     }
 
     /**

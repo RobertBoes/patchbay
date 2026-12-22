@@ -91,11 +91,13 @@ class AppStats extends StatsOverviewWidget
      */
     protected function peakConnections(): int
     {
+        // By the minute: servers sample on timers of their own, so their
+        // samples for one moment are seconds apart.
         return (int) $this->recordedMetrics()
-            ->selectRaw('SUM(connections) as total')
-            ->groupBy('recorded_at')
-            ->orderByDesc('total')
-            ->value('total');
+            ->get(['server', 'recorded_at', 'connections'])
+            ->groupBy(fn(Metric $metric) => $metric->recorded_at->format('Y-m-d H:i'))
+            ->map(Metric::connectionsHeld(...))
+            ->max();
     }
 
     protected function recordedMetrics(): Builder

@@ -3,6 +3,7 @@
 namespace RobertBoes\Patchbay\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 /**
  * @property string $app_id
@@ -37,5 +38,19 @@ class Metric extends Model
             'messages_sent' => 'integer',
             'messages_received' => 'integer',
         ];
+    }
+
+    /**
+     * What the servers held between them across a set of samples. Connections
+     * are a gauge, so several samples from one server are the same clients
+     * seen again: each server counts once, at its highest.
+     *
+     * @param  Collection<int, self>  $samples
+     */
+    public static function connectionsHeld(Collection $samples): int
+    {
+        return (int) $samples
+            ->groupBy('server')
+            ->sum(fn(Collection $server) => $server->max('connections'));
     }
 }

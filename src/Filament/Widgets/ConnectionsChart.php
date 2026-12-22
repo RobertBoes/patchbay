@@ -43,8 +43,13 @@ class ConnectionsChart extends ChartWidget
 
     protected function getData(): array
     {
+        // Added up per server and moment in the database: a day of samples is
+        // over a thousand rows for every application.
         $samples = $this->metricsQuery()
+            ->select('server', 'recorded_at')
+            ->selectRaw('SUM(connections) as connections, SUM(messages_sent) as messages_sent, SUM(messages_received) as messages_received')
             ->where('recorded_at', '>=', Carbon::now()->subDay())
+            ->groupBy('server', 'recorded_at')
             ->orderBy('recorded_at')
             ->get()
             ->groupBy(fn(Metric $metric) => $metric->recorded_at->format('Y-m-d H:i'));
@@ -53,7 +58,7 @@ class ConnectionsChart extends ChartWidget
             'datasets' => [
                 [
                     'label' => __('Connections'),
-                    'data' => $samples->map(fn($group) => $group->sum('connections'))->values()->all(),
+                    'data' => $samples->map(Metric::connectionsHeld(...))->values()->all(),
                     'borderColor' => 'rgb(16, 185, 129)',
                     'backgroundColor' => 'rgba(16, 185, 129, 0.1)',
                     'fill' => true,

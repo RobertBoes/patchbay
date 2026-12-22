@@ -86,6 +86,28 @@ class WidgetsTest extends FilamentTestCase
             ->assertSee('across 2 servers');
     }
 
+    public function test_a_server_that_is_gone_no_longer_counts(): void
+    {
+        $app = App::factory()->create();
+
+        // A container deployed since: a new hostname, and so a new server.
+        $this->sample($app, 400_000, Carbon::now()->subHour(), server: 'before-the-deploy');
+        $this->sample($app, 3, Carbon::now()->subSeconds(20), server: 'after-the-deploy');
+
+        Livewire::test(ServerStatus::class)
+            ->assertDontSee('400003')
+            ->assertDontSee('across');
+    }
+
+    public function test_the_last_known_figure_stays_when_every_server_stopped(): void
+    {
+        $this->sample(App::factory()->create(), 37, Carbon::now()->subHours(5), server: 'reverb-1');
+
+        Livewire::test(ServerStatus::class)
+            ->assertSee('37')
+            ->assertSee('5 hours ago');
+    }
+
     public function test_a_single_server_is_not_described_as_a_fleet(): void
     {
         $app = App::factory()->create();
