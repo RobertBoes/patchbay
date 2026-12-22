@@ -12,7 +12,7 @@ use RobertBoes\Patchbay\Models\Event;
  * Keeps the last events an application carried, so a dashboard can answer
  * what went out and what came back rather than only how much did.
  *
- * Events are buffered and written in one statement on the same timer as
+ * Events are buffered and written together on the timers of the stats and the
  * metrics: a write per message would put the database in the path of every
  * frame the server handles. The buffer is capped, so a burst costs a bounded
  * amount of memory and drops the oldest rather than growing without end.

@@ -16,10 +16,13 @@ php artisan patchbay:install
 php artisan migrate
 ```
 
-Then point Reverb at it:
+Then point Reverb at it in `config/reverb.php`. Publish that file with
+`php artisan reverb:install` if you do not have it yet:
 
-```env
-REVERB_PROVIDER=patchbay
+```php
+'apps' => [
+
+    'provider' => 'patchbay',
 ```
 
 And create an application:
@@ -180,7 +183,7 @@ php artisan patchbay:prune-metrics
 Schedule that alongside your other pruning. Samples older than
 `patchbay.metrics.retain_days` are removed; one application recorded every minute
 produces about 43,000 rows a month. Set `PATCHBAY_METRICS_ENABLED=false` to record
-nothing.
+nothing, the event log below included.
 
 ## The event log
 
