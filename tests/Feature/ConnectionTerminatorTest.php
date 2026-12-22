@@ -3,6 +3,7 @@
 namespace RobertBoes\Patchbay\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Laravel\Reverb\Application;
 use Laravel\Reverb\Protocols\Pusher\ConnectionRegistry;
 use Laravel\Reverb\Protocols\Pusher\Contracts\ChannelManager;
@@ -14,6 +15,7 @@ use RobertBoes\Patchbay\Reload\AppChange;
 use RobertBoes\Patchbay\Reloader;
 use RobertBoes\Patchbay\Tests\Fixtures\FakeConnection;
 use RobertBoes\Patchbay\Tests\TestCase;
+use RuntimeException;
 
 class ConnectionTerminatorTest extends TestCase
 {
@@ -55,6 +57,28 @@ class ConnectionTerminatorTest extends TestCase
 
         $this->assertSame(2, $closed);
         $this->assertSame(['a', 'b'], $disconnected);
+    }
+
+    public function test_a_client_that_fails_to_close_does_not_spare_the_rest(): void
+    {
+        Exceptions::fake();
+
+        $failing = Mockery::mock();
+        $failing->shouldReceive('disconnect')->andThrow(new RuntimeException('A listener failed.'));
+        $other = Mockery::mock();
+        $other->shouldReceive('disconnect')->once();
+
+        $channels = Mockery::mock(ChannelManager::class);
+        $channels->shouldReceive('for')->andReturn($channels);
+        $channels->shouldReceive('connections')->andReturn(['a' => $failing, 'b' => $other]);
+        $this->app->instance(ChannelManager::class, $channels);
+
+        $app = App::create(['name' => 'test']);
+        $application = $this->app->make(\RobertBoes\Patchbay\Contracts\AppSource::class)->loadById($app->id);
+
+        $this->app->make(ConnectionTerminator::class)->terminate($application);
+
+        Exceptions::assertReported(RuntimeException::class);
     }
 
     public function test_it_does_nothing_outside_the_running_server(): void
