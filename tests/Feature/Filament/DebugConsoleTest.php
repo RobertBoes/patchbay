@@ -2,11 +2,14 @@
 
 namespace RobertBoes\Patchbay\Tests\Feature\Filament;
 
+use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use RobertBoes\Patchbay\Filament\Resources\AppResource;
 use RobertBoes\Patchbay\Filament\Widgets\DebugConsole;
 use RobertBoes\Patchbay\Models\App;
 use RobertBoes\Patchbay\Tests\FilamentTestCase;
@@ -63,6 +66,25 @@ class DebugConsoleTest extends FilamentTestCase
         $this->assertNull(
             Livewire::test(DebugConsole::class, ['record' => $app])->instance()->authorizeChannel('123.456', 'private-orders'),
         );
+    }
+
+    public function test_a_resource_of_your_own_decides_who_may_use_it(): void
+    {
+        $app = App::factory()->create();
+        $resource = new class extends AppResource {
+            public static function canEdit(Model $record): bool
+            {
+                return false;
+            }
+        };
+
+        $panel = Filament::getCurrentOrDefaultPanel();
+        (fn() => $this->resources = [$resource::class])->call($panel);
+
+        $console = Livewire::test(DebugConsole::class, ['record' => $app]);
+        $this->assertNull($console->instance()->authorizeChannel('123.456', 'private-orders'));
+        $console->call('send')->assertForbidden();
+        Http::assertNothingSent();
     }
 
     public function test_the_payload_must_be_json_structure(): void

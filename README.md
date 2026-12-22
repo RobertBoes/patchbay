@@ -113,8 +113,9 @@ holds.
 
 With a policy on the model, looking and changing are separate. Revealing the secret,
 the debug console, rotating the secret, activating or deactivating, and disconnecting a
-user all need its `update`; without it the page shows the rest. That includes whoever
-just created the application, so allow `update` to anyone who may `create`.
+user all need its `update`; when that says no, the page shows the rest. A policy without
+an `update` method allows all of it, so a read-only panel needs one that returns false.
+Whoever creates an application needs `update` too, or they never get to see its secret.
 
 Deactivating an application from here disconnects its clients, and a single user's
 connections can be closed without touching anyone else's. That ends a session rather

@@ -2,6 +2,7 @@
 
 namespace RobertBoes\Patchbay\Filament\Widgets;
 
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
@@ -34,7 +35,7 @@ class DebugConsole extends Widget
 
     public function send(): void
     {
-        abort_unless(AppResource::canEdit($this->record), 403);
+        abort_unless($this->mayUse($this->record), 403);
 
         $this->validate([
             // Pusher's own channel name rules.
@@ -103,7 +104,7 @@ class DebugConsole extends Widget
         // owner decides this as well.
         $record = $model::query()->whereKey($this->record?->getKey())->first();
 
-        if (! $record || ! $record->active || ! AppResource::canEdit($record)) {
+        if (! $record || ! $record->active || ! $this->mayUse($record)) {
             return null;
         }
 
@@ -165,5 +166,13 @@ class DebugConsole extends Widget
             ],
             'active' => (bool) $this->record->active,
         ];
+    }
+
+    /**
+     * Asks the panel's own resource, which may be one that replaced ours.
+     */
+    protected function mayUse(?Model $record): bool
+    {
+        return $record && (Filament::getModelResource($record) ?? AppResource::class)::canEdit($record);
     }
 }

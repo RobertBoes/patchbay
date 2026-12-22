@@ -41,8 +41,8 @@
                             enabledTransports: ['ws', 'wss'],
                             disableStats: true,
                             cluster: '',
-                            {{-- Private and presence channels are signed by this page, which
-                                 holds the application's secret already. --}}
+                            {{-- Private and presence channels are signed by the server, for
+                                 those who may update the application. --}}
                             authorizer: (channel) => ({
                                 authorize: (socketId, callback) => {
                                     $wire.authorizeChannel(socketId, channel.name)

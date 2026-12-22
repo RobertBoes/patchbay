@@ -219,10 +219,10 @@ class AppResource extends Resource
                         ->label(__('App secret'))
                         ->fontFamily(FontFamily::Mono)
                         ->columnSpanFull()
-                        ->state(fn(Model $record, $livewire) => static::reveals($livewire, $record)
+                        ->state(fn(Model $record, $livewire) => static::reveals($livewire)
                             ? $record->secret
                             : str_repeat('•', 40))
-                        ->copyable(fn(Model $record, $livewire) => static::reveals($livewire, $record)),
+                        ->copyable(fn($livewire) => static::reveals($livewire)),
                 ]),
 
             Section::make(__('Limits'))
@@ -370,22 +370,22 @@ class AppResource extends Resource
      */
     protected static function snippetEntry(string $name, Closure $snippet, bool $holdsSecret): TextEntry
     {
-        $hidden = fn($livewire, Model $record) => $holdsSecret && ! static::reveals($livewire, $record);
+        $hidden = fn($livewire) => $holdsSecret && ! static::reveals($livewire);
 
         return TextEntry::make($name)
             ->hiddenLabel()
             ->fontFamily(FontFamily::Mono)
-            ->state(fn(Model $record, $livewire) => $hidden($livewire, $record)
+            ->state(fn(Model $record, $livewire) => $hidden($livewire)
                 ? (static::canEdit($record)
                     ? __('Reveal the secret to see this snippet.')
                     : __('You need permission to edit this application to see this snippet.'))
                 : $snippet($record))
             // A <pre> of its own: line breaks and indentation are the content,
             // and the entry's template whitespace must stay outside it.
-            ->formatStateUsing(fn(string $state, Model $record, $livewire) => $hidden($livewire, $record)
+            ->formatStateUsing(fn(string $state, $livewire) => $hidden($livewire)
                 ? $state
                 : new HtmlString('<pre style="margin: 0; overflow-x: auto;">' . e($state) . '</pre>'))
-            ->copyable(fn(Model $record, $livewire) => ! $hidden($livewire, $record))
+            ->copyable(fn($livewire) => ! $hidden($livewire))
             ->copyableState(fn(Model $record) => $snippet($record));
     }
 
@@ -439,9 +439,9 @@ class AppResource extends Resource
      * Checked where the secret is shown and not only on the button: a browser
      * can set the page's property itself.
      */
-    protected static function reveals(mixed $livewire, Model $record): bool
+    protected static function reveals(mixed $livewire): bool
     {
-        return $livewire instanceof Pages\ViewApp && $livewire->secretRevealed && static::canEdit($record);
+        return $livewire instanceof Pages\ViewApp && $livewire->secretRevealed && static::canEdit($livewire->getRecord());
     }
 
     /**
