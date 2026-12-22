@@ -5,6 +5,7 @@ namespace RobertBoes\Patchbay\Metrics;
 use Illuminate\Support\Carbon;
 use Laravel\Reverb\Application;
 use Laravel\Reverb\Loggers\Log;
+use RobertBoes\Patchbay\Concerns\InsertsInChunks;
 use RobertBoes\Patchbay\Models\Event;
 
 /**
@@ -18,6 +19,8 @@ use RobertBoes\Patchbay\Models\Event;
  */
 class EventRecorder
 {
+    use InsertsInChunks;
+
     /** @var array<int, array<string, mixed>> */
     protected array $buffered = [];
 
@@ -49,14 +52,14 @@ class EventRecorder
             return;
         }
 
+        $channel = $decoded['channel'] ?? null;
+
         $this->buffered[] = [
             'app_id' => $application->id(),
             'server' => $this->server,
             'direction' => $direction,
-            'event' => mb_substr($event, 0, 255),
-            'channel' => is_string($channel = $decoded['channel'] ?? null)
-                ? mb_substr($channel, 0, 255)
-                : null,
+            'event' => $this->text($event, 255),
+            'channel' => is_string($channel) ? $this->text($channel, 255) : null,
             'payload' => $this->payload($decoded),
             'recorded_at' => Carbon::now(),
         ];
@@ -83,7 +86,17 @@ class EventRecorder
             return null;
         }
 
-        return mb_substr($data, 0, $this->payloadLength);
+        return $this->text($data, $this->payloadLength);
+    }
+
+    /**
+     * Clients choose what is in here. PostgreSQL has no way to store a null
+     * byte and refuses the whole statement, so one client could otherwise
+     * keep every application's events out of the log.
+     */
+    protected function text(string $value, int $length): string
+    {
+        return mb_substr(str_replace("\0", '', $value), 0, $length);
     }
 
     public function flush(): int
@@ -95,7 +108,7 @@ class EventRecorder
         $rows = $this->buffered;
         $this->buffered = [];
 
-        $this->model::query()->insert($rows);
+        $this->insertInChunks($rows);
 
         Log::info('Patchbay Events Recorded', (string) count($rows));
 

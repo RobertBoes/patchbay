@@ -4,8 +4,10 @@ namespace RobertBoes\Patchbay\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Laravel\Reverb\Protocols\Pusher\Contracts\ChannelManager;
 use Mockery;
+use RobertBoes\Patchbay\ApplicationFactory;
 use RobertBoes\Patchbay\Contracts\AppSource;
 use RobertBoes\Patchbay\Metrics\MetricsRecorder;
 use RobertBoes\Patchbay\Models\App;
@@ -58,6 +60,22 @@ class MetricsRecorderTest extends TestCase
         $metric = Metric::query()->first();
         $this->assertSame(3, $metric->connections);
         $this->assertSame(2, $metric->channels);
+    }
+
+    public function test_a_write_is_split_before_it_binds_more_than_a_database_allows(): void
+    {
+        $registry = $this->app->make(Registry::class);
+        $factory = $this->app->make(ApplicationFactory::class);
+
+        foreach (range(1, 2_500) as $number) {
+            $registry->put($factory->make(['id' => "app-{$number}", 'key' => "key-{$number}", 'secret' => 'secret']));
+        }
+
+        DB::enableQueryLog();
+
+        $this->assertSame(2_500, $this->recorder()->flush());
+        $this->assertSame(2_500, Metric::query()->count());
+        $this->assertLessThanOrEqual(7_000, max(array_map(fn(array $query) => count($query['bindings']), DB::getQueryLog())));
     }
 
     public function test_a_sample_records_which_server_it_came_from(): void

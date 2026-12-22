@@ -7,11 +7,14 @@ use Illuminate\Support\Carbon;
 use Laravel\Reverb\Application;
 use Laravel\Reverb\Loggers\Log;
 use Laravel\Reverb\Protocols\Pusher\Contracts\ChannelManager;
+use RobertBoes\Patchbay\Concerns\InsertsInChunks;
 use RobertBoes\Patchbay\Internal\InternalApp;
 use RobertBoes\Patchbay\Registry;
 
 class MetricsRecorder
 {
+    use InsertsInChunks;
+
     /** @var array<string, array{sent: int, received: int}> */
     protected array $messages = [];
 
@@ -80,7 +83,7 @@ class MetricsRecorder
             return 0;
         }
 
-        $this->model::query()->insert($rows);
+        $this->insertInChunks($rows);
 
         Log::info('Patchbay Metrics Recorded', (string) count($rows));
 

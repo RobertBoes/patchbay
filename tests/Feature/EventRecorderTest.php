@@ -104,6 +104,19 @@ class EventRecorderTest extends TestCase
         $this->assertNull($event->payload);
     }
 
+    public function test_null_bytes_are_left_out(): void
+    {
+        $application = $this->load(App::create(['name' => 'one']));
+
+        // PostgreSQL refuses a statement holding one, and with it every other
+        // event in the same write.
+        $this->recorder()->received($application, '{"event":"client-\u0000a","channel":"c\u0000d","data":"e\u0000f"}');
+        $this->recorder()->flush();
+
+        $event = Event::query()->firstOrFail();
+        $this->assertSame(['client-a', 'cd', 'ef'], [$event->event, $event->channel, $event->payload]);
+    }
+
     public function test_a_burst_past_the_buffer_drops_the_oldest_rather_than_growing(): void
     {
         config()->set('patchbay.events.buffer', 3);
