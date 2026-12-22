@@ -376,7 +376,9 @@ class AppResource extends Resource
             ->hiddenLabel()
             ->fontFamily(FontFamily::Mono)
             ->state(fn(Model $record, $livewire) => $hidden($livewire)
-                ? __('Reveal the secret to see this snippet.')
+                ? (static::canEdit($record)
+                    ? __('Reveal the secret to see this snippet.')
+                    : __('You need permission to edit this application to see this snippet.'))
                 : $snippet($record))
             // A <pre> of its own: line breaks and indentation are the content,
             // and the entry's template whitespace must stay outside it.
@@ -433,9 +435,13 @@ class AppResource extends Resource
             : $description;
     }
 
+    /**
+     * Checked where the secret is shown and not only on the button: a browser
+     * can set the page's property itself.
+     */
     protected static function reveals(mixed $livewire): bool
     {
-        return $livewire instanceof Pages\ViewApp && $livewire->secretRevealed;
+        return $livewire instanceof Pages\ViewApp && $livewire->secretRevealed && static::canEdit($livewire->getRecord());
     }
 
     /**

@@ -33,7 +33,7 @@ class ViewApp extends ViewRecord
         return [
             Widgets\LiveUpdates::class,
             Widgets\AppStats::class,
-            Widgets\DebugConsole::class,
+            ...(static::getResource()::canEdit($this->record) ? [Widgets\DebugConsole::class] : []),
             Widgets\AppConnectionsChart::class,
             Widgets\EventLog::class,
         ];
@@ -114,6 +114,7 @@ class ViewApp extends ViewRecord
     protected function revealAction(): Action
     {
         return Action::make('reveal')
+            ->authorize(fn() => static::getResource()::canEdit($this->record))
             ->label(fn() => $this->secretRevealed ? __('Hide secret') : __('Reveal secret'))
             ->icon(fn() => $this->secretRevealed ? 'heroicon-m-eye-slash' : 'heroicon-m-eye')
             ->color('gray')

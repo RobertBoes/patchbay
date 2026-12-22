@@ -2,11 +2,13 @@
 
 namespace RobertBoes\Patchbay\Filament\Widgets;
 
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\RateLimiter;
 use RobertBoes\Patchbay\Contracts\AppSource;
+use RobertBoes\Patchbay\Filament\Resources\AppResource;
 use RobertBoes\Patchbay\Models\App;
 use RobertBoes\Patchbay\Server\ServerApi;
 
@@ -33,6 +35,8 @@ class DebugConsole extends Widget
 
     public function send(): void
     {
+        abort_unless($this->mayUse($this->record), 403);
+
         $this->validate([
             // Pusher's own channel name rules.
             'channel' => ['required', 'string', 'max:164', 'regex:/^[A-Za-z0-9_\-=@,.;]+$/'],
@@ -77,10 +81,9 @@ class DebugConsole extends Widget
      * channels too, which otherwise need an endpoint only the application it
      * belongs to would have.
      *
-     * The signature is the application's own secret, and anyone who can open
-     * this page can already reveal that secret, so this grants no authority
-     * they did not have. The record is looked up again rather than trusted,
-     * so ownership decides it.
+     * The signature is made with the application's own secret, so it takes the
+     * same permission as revealing that secret. The record is looked up again
+     * rather than trusted, so ownership decides it too.
      *
      * @return array{auth: string, channel_data?: string}|null
      */
@@ -101,7 +104,7 @@ class DebugConsole extends Widget
         // owner decides this as well.
         $record = $model::query()->whereKey($this->record?->getKey())->first();
 
-        if (! $record || ! $record->active) {
+        if (! $record || ! $record->active || ! $this->mayUse($record)) {
             return null;
         }
 
@@ -163,5 +166,13 @@ class DebugConsole extends Widget
             ],
             'active' => (bool) $this->record->active,
         ];
+    }
+
+    /**
+     * Asks the panel's own resource, which may be one that replaced ours.
+     */
+    protected function mayUse(?Model $record): bool
+    {
+        return $record && (Filament::getModelResource($record) ?? AppResource::class)::canEdit($record);
     }
 }
