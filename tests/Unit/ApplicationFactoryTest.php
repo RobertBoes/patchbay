@@ -82,10 +82,21 @@ class ApplicationFactoryTest extends TestCase
     {
         // Reverb matches '' against a client that sends no origin.
         $application = $this->factory()->make($this->attributes([
-            'allowed_origins' => ['https://', ' ', 'example.com'],
+            'allowed_origins' => ['https://', ' ', '*:3000', 'example.com'],
         ]));
 
         $this->assertSame(['example.com', 'localhost'], $application->allowedOrigins());
+    }
+
+    public function test_a_panel_origin_that_names_no_host_is_left_out(): void
+    {
+        foreach (['https://', 'dash.example.com:*'] as $origin) {
+            config()->set('patchbay.panel_origin', $origin);
+
+            $application = $this->factory()->make($this->attributes(['allowed_origins' => ['example.com']]));
+
+            $this->assertSame(['example.com'], $application->allowedOrigins());
+        }
     }
 
     public function test_the_panel_may_connect_to_an_application_that_restricts_its_origins(): void

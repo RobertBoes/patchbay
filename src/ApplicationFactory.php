@@ -80,7 +80,7 @@ class ApplicationFactory
     {
         $origin = $this->config->get('patchbay.panel_origin') ?: $this->config->get('app.url');
 
-        return filled($origin) ? $this->host((string) $origin) : null;
+        return $this->host((string) $origin) ?: null;
     }
 
     protected function host(string $origin): string
@@ -88,7 +88,15 @@ class ApplicationFactory
         // Browsers send the host in lower case, and Reverb compares exactly.
         $origin = strtolower(trim($origin));
 
-        return (string) parse_url(str_contains($origin, '://') ? $origin : "//{$origin}", PHP_URL_HOST);
+        if (str_contains($origin, '://')) {
+            return (string) parse_url($origin, PHP_URL_HOST);
+        }
+
+        $host = (string) parse_url("//{$origin}", PHP_URL_HOST);
+
+        // "*:3000" asks for one port, which Reverb cannot check. Refusing it
+        // is safer than admitting everyone.
+        return $host === '*' && $origin !== '*' ? '' : $host;
     }
 
     protected function nullableInt(mixed $value): ?int

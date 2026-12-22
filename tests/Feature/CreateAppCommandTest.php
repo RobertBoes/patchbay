@@ -73,6 +73,16 @@ class CreateAppCommandTest extends TestCase
         $this->assertSame(['a.com', 'b.com', 'c.com'], App::sole()->allowed_origins);
     }
 
+    public function test_an_origins_option_without_an_origin_is_refused(): void
+    {
+        foreach (['', ','] as $origins) {
+            $this->artisan('patchbay:create-app', ['name' => 'checkout', '--origins' => [$origins], '--no-interaction' => true])
+                ->assertFailed();
+        }
+
+        $this->assertSame(0, App::query()->count());
+    }
+
     public function test_it_creates_an_application_without_asking_anything(): void
     {
         $this->artisan('patchbay:create-app', ['--no-interaction' => true])
