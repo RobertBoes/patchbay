@@ -91,6 +91,19 @@ class AppWidgetsTest extends FilamentTestCase
         Livewire::test(AppStats::class, ['record' => $app])->assertSee('133');
     }
 
+    public function test_the_peak_adds_up_servers_that_sample_minutes_apart(): void
+    {
+        config()->set('patchbay.metrics.interval', 300);
+
+        $app = App::factory()->create();
+        $at = Carbon::createFromTimestamp(intdiv(Carbon::now()->subHour()->getTimestamp(), 300) * 300);
+
+        $this->sample($app, connections: 60_000, at: $at->copy()->addSeconds(30), server: 'one');
+        $this->sample($app, connections: 73_000, at: $at->copy()->addSeconds(170), server: 'two');
+
+        Livewire::test(AppStats::class, ['record' => $app])->assertSee('133,000');
+    }
+
     public function test_the_stats_hold_their_shape_before_the_first_sample(): void
     {
         $app = App::factory()->create();

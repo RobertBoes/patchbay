@@ -41,6 +41,19 @@ class Metric extends Model
     }
 
     /**
+     * The minute a sample belongs to, or the interval when that is longer.
+     * Servers sample on timers of their own, so within one interval every
+     * server has been seen, though not at the same second.
+     */
+    public function moment(): string
+    {
+        $length = max(60, (int) config('patchbay.metrics.interval', 60));
+        $at = $this->recorded_at;
+
+        return $at->copy()->subSeconds($at->getTimestamp() % $length)->format('Y-m-d H:i');
+    }
+
+    /**
      * What the servers held between them across a set of samples. Connections
      * are a gauge, so several samples from one server are the same clients
      * seen again: each server counts once, at its highest.

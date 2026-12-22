@@ -52,7 +52,7 @@ class ConnectionsChart extends ChartWidget
             ->groupBy('server', 'recorded_at')
             ->orderBy('recorded_at')
             ->get()
-            ->groupBy(fn(Metric $metric) => $metric->recorded_at->format('Y-m-d H:i'));
+            ->groupBy(fn(Metric $metric) => $metric->moment());
 
         return [
             'datasets' => [

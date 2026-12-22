@@ -91,11 +91,11 @@ class AppStats extends StatsOverviewWidget
      */
     protected function peakConnections(): int
     {
-        // By the minute: servers sample on timers of their own, so their
-        // samples for one moment are seconds apart.
+        // ponytail: added up in PHP, about 1,440 rows a server at the default
+        // interval; do it in SQL if samples a few seconds apart get slow.
         return (int) $this->recordedMetrics()
             ->get(['server', 'recorded_at', 'connections'])
-            ->groupBy(fn(Metric $metric) => $metric->recorded_at->format('Y-m-d H:i'))
+            ->groupBy(fn(Metric $metric) => $metric->moment())
             ->map(Metric::connectionsHeld(...))
             ->max();
     }
