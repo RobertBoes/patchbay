@@ -98,7 +98,7 @@ class ServerApi
     {
         $users = $this->get(
             $application,
-            "/apps/{$application->id()}/channels/{$channel}/users",
+            "/apps/{$application->id()}/channels/" . rawurlencode($channel) . '/users',
         );
 
         if ($users === null) {
