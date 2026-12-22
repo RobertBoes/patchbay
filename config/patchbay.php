@@ -219,9 +219,10 @@ return [
     |
     | The last events each application carried, so the panel can answer what
     | went out and what came back rather than only how much did. Buffered in
-    | the server and written every few seconds, because a write for every
-    | frame would put the database in the path of every message. Recording
-    | runs beside the metrics, so turning those off turns this off as well.
+    | the server and written every few seconds, or on the metrics timer when
+    | the internal application is off, because a write for every frame would
+    | put the database in the path of every message. Recording runs beside
+    | the metrics, so turning those off turns this off as well.
     |
     | Protocol messages are never recorded: connecting, subscribing and
     | staying alive are what the protocol costs, not what an application sent.

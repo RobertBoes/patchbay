@@ -23,7 +23,7 @@ class InstallCommand extends Command
 
         $this->components->bulletList([
             'Run `php artisan migrate` to create the applications table.',
-            'Set REVERB_PROVIDER=patchbay so Reverb reads applications from Patchbay.',
+            'Set `apps.provider` to "patchbay" in config/reverb.php, so Reverb reads applications from Patchbay.',
             'Create your first application with `php artisan patchbay:create-app`.',
         ]);
 
